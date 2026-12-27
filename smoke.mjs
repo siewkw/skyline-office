@@ -384,10 +384,47 @@ try {
   assert(music.audio.muted);
   assert.equal(graphics.quality, "low");
   const legacy = JSON.parse(raw);
+  const { seasonal } = await server.ssrLoadModule("/src/scene/seasonal.js");
+  const { updateChristmas } = await server.ssrLoadModule(
+    "/src/scene/christmas.js",
+  );
+  const { updateBatches } = await server.ssrLoadModule(
+    "/src/characters/batches.js",
+  );
+  const renderables = () => {
+    updateChristmas(1);
+    updateBatches();
+    const visible = [];
+    world.scene.traverseVisible((o) => {
+      if (o.layers.isEnabled(0) && (o.isMesh || o.isPoints) && o.count !== 0)
+        visible.push(o);
+    });
+    return visible;
+  };
+  seasonal.christmas = seasonal.snow = false;
+  const baseline = renderables();
+  seasonal.snow = true;
+  const flakes = renderables().find((o) => !baseline.includes(o));
+  assert(flakes.isPoints);
+  assert.equal(flakes.geometry.drawRange.count, 48);
+  progress.save(storage);
+  seasonal.christmas = true;
+  seasonal.snow = false;
+  assert(!renderables().includes(flakes));
+  assert(progress.restore(storage));
+  assert.deepEqual(seasonal, { christmas: false, snow: true });
+  seasonal.snow = false;
+  delete legacy.christmas;
+  delete legacy.snow;
   delete legacy.quality;
   storage[progress.key] = JSON.stringify(legacy);
   assert(progress.restore(storage));
   assert.deepEqual(progress.serialize(), { ...snapshot, quality: "auto" });
+  assert.deepEqual(seasonal, { christmas: true, snow: true });
+  const extra = renderables().filter((o) => !baseline.includes(o));
+  assert(extra.includes(flakes) && extra.length < 20);
+  assert(extra.every((o) => !o.castShadow));
+  console.log("Christmas visible batches added:", extra.length);
   progress.reset(storage);
   sim.endMeeting();
   setTimeOfDay(22);
@@ -428,7 +465,9 @@ try {
   for (const parts of [housings, screens, keyboards])
     assert.equal(parts.length, workstations.length);
   for (const [x, z] of workstations) {
-    const chair = seats.find((seat) => seat.x === x && seat.z === z && !seat.sofa);
+    const chair = seats.find(
+      (seat) => seat.x === x && seat.z === z && !seat.sofa,
+    );
     assert(chair, `Missing desk chair at ${x}, ${z}`);
     const nearby = (part) => part.x === x && Math.abs(part.z - z) < 2;
     const housing = housings.find(nearby);
@@ -441,8 +480,11 @@ try {
     assert.equal(towardChair, -Math.cos(chair.angle), `Chair at ${x}, ${z}`);
     assert.equal(screenDirection, towardChair, `Screen at ${x}, ${z}`);
     assert.equal(keyboardSide, towardChair, `Keyboard at ${x}, ${z}`);
-    assert((keyboard.z - screen.z) * towardChair > 0 &&
-      (z - keyboard.z) * towardChair > 0, `Keyboard placement at ${x}, ${z}`);
+    assert(
+      (keyboard.z - screen.z) * towardChair > 0 &&
+        (z - keyboard.z) * towardChair > 0,
+      `Keyboard placement at ${x}, ${z}`,
+    );
   }
   console.log("All 12 desk screens and keyboards face their chairs");
 } finally {

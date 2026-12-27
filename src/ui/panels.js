@@ -1,3 +1,4 @@
+import { seasonal } from "../scene/seasonal";
 import { quality, choices as qualities, setQuality } from "../scene/quality";
 import {
   climate,
@@ -192,6 +193,8 @@ function cozy() {
   return `<div class="clock">${clock()}</div>
  <h3>Lo-fi & office sounds</h3>
  <div class="mix">${button("mute", audio.muted ? "Unmute" : "Mute")}<input aria-label="Volume" type="range" min="0" max="100" value="${volume}"><output>${volume}%</output></div>
+ <h3>Christmas decor</h3>${choices("christmas", ["on", "off"], seasonal.christmas ? "on" : "off")}
+ <h3>Snow</h3>${choices("snow", ["on", "off"], seasonal.snow ? "on" : "off")}
  <h3>Quality</h3>${choices("quality", qualities, quality)}
  <h3>Time of day</h3>${choices("time", ["auto", "Morning", "Afternoon", "Sunset", "Night"], climate.autoTime ? "auto" : phase())}
  <h3>Weather</h3>${choices("weather", ["auto", ...weathers], climate.autoWeather ? "auto" : climate.weather)}
@@ -312,6 +315,7 @@ export function action(key) {
     if (cmd === "time")
       index === "auto" ? setAutoCycle(true) : setTimeOfDay(index);
     if (cmd === "weather") setWeather(index);
+    if (cmd === "christmas" || cmd === "snow") seasonal[cmd] = index === "on";
     if (cmd === "quality") setQuality(index);
     if (key === "resetYes" && confirming) {
       sim.stand();

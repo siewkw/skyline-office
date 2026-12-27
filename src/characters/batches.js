@@ -1,3 +1,4 @@
+import { seasonal } from "../scene/seasonal";
 import * as T from "three";
 import { scene } from "../scene/world";
 import { people } from "./people";
@@ -57,6 +58,7 @@ function grow(group) {
 export function updateBatches() {
   let shadowChanged = false;
   for (const g of batches) {
+    if (!g.batch) continue;
     g.previous = g.batch.count;
     g.batch.count = 0;
     g.moved = false;
@@ -66,6 +68,10 @@ export function updateBatches() {
     if (!actor.model.visible) continue;
     actor.model.updateMatrixWorld();
     for (const { mesh, group } of parts.get(actor) ?? collect(actor)) {
+      if (mesh.userData.santa) {
+        mesh.visible = seasonal.christmas;
+        if (!mesh.visible) continue;
+      }
       if (
         !group.batch ||
         group.batch.count === group.batch.instanceMatrix.count
@@ -95,6 +101,7 @@ export function updateBatches() {
     }
   }
   for (const g of batches) {
+    if (!g.batch) continue;
     if (g.moved) g.batch.instanceMatrix.needsUpdate = true;
     if (g.recolored) g.batch.instanceColor.needsUpdate = true;
     if (g.cast && (g.moved || g.previous !== g.batch.count))

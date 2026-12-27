@@ -1,3 +1,4 @@
+import { seasonal } from "../scene/seasonal";
 import { quality, setQuality } from "../scene/quality";
 import {
   score,
@@ -24,6 +25,7 @@ export function serialize() {
     atmosphere: { ...climate },
     volume: audio.volume,
     quality,
+    ...seasonal,
   };
 }
 const defaults = serialize();
@@ -63,6 +65,8 @@ function apply(d) {
   restoreDeck(d.used);
   for (const k of Object.keys(climate)) climate[k] = d.atmosphere[k];
   setQuality(d.quality);
+  seasonal.christmas = d.christmas !== false;
+  seasonal.snow = d.snow !== false;
   syncClimate();
   mute(true);
   setVolume(d.volume);
@@ -89,6 +93,8 @@ function fingerprint() {
     climate.autoTime ? "" : climate.hour,
     audio.volume,
     quality,
+    seasonal.christmas,
+    seasonal.snow,
   ].join("/");
 }
 export function save(storage) {

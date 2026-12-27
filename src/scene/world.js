@@ -94,6 +94,7 @@ wall(17, 0, 0.08, 22, 1);
 wall(-9, 11, 16, 0.08, 0.6);
 wall(9, 11, 16, 0.08, 0.6);
 // One atlas tile per tower. The roof samples the blank bottom row.
+export const rooftops = [];
 function skyline() {
   const width = 16 * 32,
     height = 8 * 224;
@@ -106,6 +107,7 @@ function skyline() {
     if (Math.abs(x) < 21 && z > -16) continue;
     if (z === -18 && x >= -19 && x <= -3) continue;
     const h = 4 + Math.random() * 22;
+    rooftops.push([x, h - 20, z]);
     const left = (towers.length % 16) * 32;
     const bottom = Math.floor(towers.length / 16) * 224;
     const wall = [0x89adc9, 0x7095b6, 0xa7c4d6][i % 3];

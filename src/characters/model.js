@@ -14,6 +14,9 @@ const materials = new Map();
 const detail = new T.SphereGeometry(1, 10, 8);
 const sphere = new T.SphereGeometry(1, 16, 12);
 const capsule = new T.CapsuleGeometry(1, 2, 5, 14);
+const hatCone = new T.ConeGeometry(1, 1, 16).translate(0, 0.5, 0);
+hatCone.applyMatrix4(new T.Matrix4().makeShear(0, 0, 0.78, 0, 0, 0));
+const hatBrim = new T.TorusGeometry(0.36, 0.082, 8, 24);
 const mug = new T.CylinderGeometry(0.5, 0.45, 1, 16);
 const handle = new T.TorusGeometry(0.24, 0.06, 6, 14);
 const smile = new T.TorusGeometry(0.16, 0.032, 6, 12, 1.85);
@@ -205,6 +208,23 @@ export function createCharacterModel(color, index, { name = "" } = {}) {
   oval(model, skin, 0, shoulder, 0, width * 0.41, 0.166, width * 0.4);
   if (ceo || name.endsWith("· VIP")) blazer(model, coat, ceo, dims);
   face(model, skin, hair, ceo ? 0 : index % 5, dims);
+  if (
+    [
+      "Ivy · Secretary",
+      "Mei · Reception",
+      "Mia",
+      "Lina",
+      "Amir",
+      "Zara",
+    ].includes(name)
+  ) {
+    const y = dims.head + 0.29;
+    const brim = part(model, hatBrim, white, 0, y, -0.04, 1, 1, 1);
+    brim.rotation.x = Math.PI / 2;
+    const cap = part(model, hatCone, 0xd62037, 0, y, -0.04, 0.397, 0.51, 0.397);
+    const pom = oval(model, white, 0.31, y + 0.49, -0.04, 0.105);
+    for (const mesh of [brim, cap, pom]) mesh.userData.santa = true;
+  }
 
   const legs = sides.map((s) => {
     const leg = pivot(model, s * 0.13, hip);

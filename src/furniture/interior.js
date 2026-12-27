@@ -130,6 +130,7 @@ for (let [x, z] of [
       0.15,
       [0x268265, 0x52ad64, 0x95bf54][i % 3],
     );
+    leaf.userData.treePlanter = (x === 3 && z === 7) || (x === -6 && z === -10);
     leaf.rotation.order = "YXZ";
     leaf.rotation.y = a;
     leaf.rotation.x = 0.36 + (i % 3) * 0.19;
@@ -186,13 +187,24 @@ for (const mesh of [...scene.children]) {
       ? casters
       : details;
   if (!batches.has(mesh.material)) batches.set(mesh.material, []);
-  batches.get(mesh.material).push(mesh.matrix);
+  batches.get(mesh.material).push(mesh);
   scene.remove(mesh);
 }
+export const planterBatches = [];
 for (const batches of [casters, details])
   for (const [mat, list] of batches) {
     const batch = new T.InstancedMesh(new T.BoxGeometry(), mat, list.length);
-    list.forEach((m, i) => batch.setMatrixAt(i, m));
+    // Keep the two trees’ ordinary foliage at the tail of each instance buffer.
+    const leaves = list.filter((m) => m.userData.treePlanter).length;
+    if (leaves) {
+      list.sort(
+        (a, b) =>
+          Number(!!a.userData.treePlanter) - Number(!!b.userData.treePlanter),
+      );
+      planterBatches.push({ batch, leaves });
+    }
+    list.forEach((m, i) => batch.setMatrixAt(i, m.matrix));
+    list.length = 0;
     batch.receiveShadow = true;
     batch.castShadow = batches === casters;
     scene.add(batch);

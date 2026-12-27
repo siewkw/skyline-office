@@ -6,6 +6,7 @@ import { soundscape, thunder, mute } from "./audio/soundscape";
 import { hud } from "./ui/hud";
 import { life, staff } from "./characters/life";
 import "./furniture/interior";
+import { updateChristmas } from "./scene/christmas";
 import { tick } from "./characters/people";
 import { draw, renderer } from "./controls/view";
 if (!new URLSearchParams(location.search).has("fresh")) restore();
@@ -36,6 +37,7 @@ function frame(ms) {
   const dt = Math.max(0, Math.min(0.1, (ms - last) / 1000));
   last = ms;
   updateAtmosphere(dt, thunder);
+  if (updateChristmas(ms / 1000) && renderer) renderer.shadowMap.needsUpdate = true;
   life(dt, ms / 1000);
   tick(dt, ms / 1000);
   soundscape(staff, climate.weather);
