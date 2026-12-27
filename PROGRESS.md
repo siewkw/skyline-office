@@ -21,3 +21,6 @@ SCAFFOLD: DONE
 Original .git is read-only here. Use ./history.sh log or ./history.sh status for local commits in .local-history.
 
 POLISH: DONE
+
+## Deployment
+Published on GitHub Pages at https://siewkw.github.io/skyline-office/ from the root of gh-pages.
