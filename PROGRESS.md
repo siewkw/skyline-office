@@ -1,0 +1,23 @@
+# Progress
+
+## Done
+- Expanded the CEO suite from 12 × 8 to 12 × 13 with skyline windows, executive desk, guest chairs and sofa area. Chromium review, navigation tests and build passed.
+- Added two co-working dashboards, reception dashboard and SVG favicon. Chromium verified 16 tagged characters at startup, live totals of 14 staff through status changes, three screens and favicon HTTP 200. npm test and npm run build passed.
+- Added activity dots and live counts for the 14 staff NPCs. Click a colleague needing help to approve their draft. Simulation passed.
+- Added name tags, interactive speech, guide and meeting status. Verified movement, zoom, dialogue and marker in Chromium. Fixed chair and lounge clearance. Ten simulation runs passed, then production build passed with a bundle size warning.
+- Scheduled staff, visitors and meetings. Accelerated 750-second run reached all activities and completed five meetings.
+- Added furnished lounge, table tennis, seating, plants, shadows and instanced geometry.
+- Project folder created and git initialized. Brief written to BRIEF.md.
+- Tower floor, skyline, office rooms, desks, grid navigation, wandering staff and follow camera implemented. Install, Vite dev server and production build passed.
+
+## Next
+- Both milestones complete. No outstanding items.
+
+## How to run
+- npm install, npm run dev (open printed URL), npm run build. Right-click to walk, scroll to zoom.
+- Left-click a character to talk. Open ? for the guide. npm test simulates 750 seconds and checks navigation, guest flow, presenters and meeting group sizes.
+
+SCAFFOLD: DONE
+Original .git is read-only here. Use ./history.sh log or ./history.sh status for local commits in .local-history.
+
+POLISH: DONE
