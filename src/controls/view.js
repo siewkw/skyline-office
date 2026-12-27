@@ -61,9 +61,11 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 window.onresize = () => {
+  hover();
   if (renderer) resize();
 };
 function zoom(e) {
+  hover();
   size = T.MathUtils.clamp(size * Math.exp(e.deltaY * 0.001), 8, 42);
   resize();
 }
@@ -102,7 +104,34 @@ export function walk(e) {
 }
 const lastSun = new T.Vector3();
 const offset = new T.Vector3(19, 39, 48);
-export function draw() {
+export let hovered;
+const tip = document.createElement("div");
+tip.className = "seat-tip";
+tip.textContent = "Sit";
+tip.hidden = true;
+document.body.append(tip);
+const cushion = player.p.clone();
+function hover(hit) {
+  hovered = hit?.person;
+  const seat = hit?.seatId && seats.find((s) => s.id === hit.seatId);
+  tip.hidden = !seat;
+  if (!seat) return;
+  cushion.set(seat.x, seat.height + 0.04, seat.z).project(camera);
+  tip.style.left = ((1 + cushion.x) * viewport.width) / 2 + "px";
+  tip.style.top = ((1 - cushion.y) * viewport.height) / 2 + "px";
+  tip.style.setProperty(
+    "--width",
+    ((seat.sofa ? 1.55 : 1.05) * viewport.height) / size + "px",
+  );
+}
+let previousFocus;
+export function draw(focus = player) {
+  if (
+    focus !== previousFocus ||
+    (player.path.length && (hovered || !tip.hidden))
+  )
+    hover();
+  previousFocus = focus;
   if (applied !== level) configure();
   if (updateBatches() || !lastSun.equals(sun.position)) {
     renderer.shadowMap.needsUpdate = true;
@@ -112,8 +141,8 @@ export function draw() {
   ring.visible = !!target;
   if (target)
     ring.position.set(target[0], player.seat?.sofa ? 0.86 : 0.05, target[1]);
-  camera.position.copy(player.p).add(offset);
-  camera.lookAt(player.p);
+  camera.position.copy(focus.p).add(offset);
+  camera.lookAt(focus.p);
   renderer.render(scene, camera);
 }
 function pick(e) {
@@ -157,7 +186,9 @@ export function controls(open) {
     first = null;
     clearTimeout(hold);
   }
+  canvas.onpointerleave = () => hover();
   canvas.onpointerdown = (e) => {
+    hover();
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, e);
     cancel();
@@ -165,15 +196,18 @@ export function controls(open) {
       first = e;
       if (e.pointerType === "touch")
         hold = setTimeout(() => {
-          walk(e);
+          if (!document.querySelector(".shade:not([hidden])")) walk(e);
           cancel();
         }, 500);
     } else span = distance();
   };
   canvas.onpointermove = (e) => {
     if (!pointers.has(e.pointerId)) {
-      if (e.pointerType === "mouse")
-        canvas.style.cursor = pick(e) ? "pointer" : "";
+      if (e.pointerType === "mouse") {
+        const hit = pick(e);
+        hover(hit);
+        canvas.style.cursor = hit ? "pointer" : "";
+      }
       return;
     }
     pointers.set(e.pointerId, e);
@@ -196,7 +230,12 @@ export function controls(open) {
     cancel();
   };
   canvas.onpointerup = (e) => {
-    if (first && pointers.has(e.pointerId)) interact(e);
+    if (
+      first &&
+      pointers.has(e.pointerId) &&
+      !document.querySelector(".shade:not([hidden])")
+    )
+      interact(e);
     pointers.delete(e.pointerId);
     cancel();
   };

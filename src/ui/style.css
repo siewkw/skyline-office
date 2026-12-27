@@ -149,10 +149,23 @@ body {
 #counts output {
   font-weight: 800;
 }
-.scores span {
+.stats button {
+  font: inherit;
+  padding: 0;
+  min-height: 24px;
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: 4px;
+}
+.stats button:hover,
+.stats button:focus-visible {
+  text-decoration: underline;
+}
+.scores button {
   color: #6ceac6;
 }
-.scores span + span {
+.scores button + button {
   color: #ffcb78;
 }
 .bottom {
@@ -203,6 +216,7 @@ body {
 .shade:not([hidden]) {
   display: grid;
   place-items: center;
+  pointer-events: auto;
   background: #06182750;
   z-index: 10;
 }
@@ -217,11 +231,8 @@ body {
 }
 .sheet header {
   justify-content: space-between;
-  position: sticky;
-  top: 0;
   background: #112437;
   padding: 12px 0;
-  z-index: 1;
 }
 .sheet button,
 .sheet input {
@@ -434,7 +445,7 @@ body {
     height: 6px;
   }
   .toast {
-    top: 130px;
+    top: 142px;
   }
 }
 @media (max-width: 700px) {
@@ -499,7 +510,7 @@ body {
   background: #112437;
   color: #ffcf85;
 }
-.scores span:nth-child(3) {
+.scores button:nth-child(3) {
   color: #9ecfff;
 }
 .meter progress {
@@ -724,7 +735,7 @@ body {
     top: 80px;
   }
   .toast {
-    top: 150px;
+    top: 162px;
   }
 }
 @media (max-width: 1050px) {
@@ -732,7 +743,7 @@ body {
     top: 67px;
   }
   .toast {
-    top: 130px;
+    top: 142px;
   }
 }
 @media (max-width: 520px) {
@@ -790,5 +801,62 @@ body:has(.sheet.decision, .sheet.signing) .context [data-action^="view-"] {
 @media (max-width: 699px) {
   .fps {
     top: 124px;
+  }
+}
+
+.scores button:hover::after,
+.scores:not(:hover) button:focus::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 85vw;
+  white-space: normal;
+  padding: 8px 12px;
+  background: #112437;
+  color: white;
+  border-radius: 10px;
+  pointer-events: none;
+}
+.seat-tip {
+  position: fixed;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - var(--width) * 0.4));
+  background: #ffbd51;
+  color: #112437;
+  font: 700 12px system-ui;
+  padding: 4px 10px;
+  border-radius: 8px;
+  z-index: 4;
+}
+.seat-tip::after {
+  content: "";
+  position: absolute;
+  width: var(--width);
+  height: calc(var(--width) * 0.62);
+  top: calc(100% + var(--width) * 0.4);
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border: 2px solid #ffcf79;
+  background: #ffbd5140;
+  border-radius: 50%;
+}
+.sheet [data-action="close"] {
+  min-width: 40px;
+  font-size: 19px;
+}
+/* Keep the person at the camera centre visible alongside their actions. */
+.sheet.person {
+  justify-self: end;
+  margin-right: 16px;
+}
+@media (max-width: 960px) {
+  .sheet.person {
+    justify-self: center;
+    align-self: end;
+    max-height: 46vh;
+    margin: 0 0 10px;
   }
 }

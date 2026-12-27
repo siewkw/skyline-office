@@ -68,7 +68,13 @@ export function tick(dt, t) {
         dx = x - a.p.x,
         dz = z - a.p.z,
         r = Math.hypot(dx, dz),
-        step = dt * (a === player ? 4 : 2.45);
+        step =
+          dt *
+          (a === player
+            ? 4
+            : a.visitor || a.next === "office" || a.next === "waiting"
+              ? 3.4
+              : 2.45);
       a.model.rotation.y = Math.atan2(dx, dz);
       if (r <= step) {
         a.p.set(x, 0, z);
@@ -121,4 +127,14 @@ export function tick(dt, t) {
     else if (a.state === "play") a.prop.scale.set(0.33, 0.33, 0.08);
     if (a.prop.visible) a.pose(a.state, coffee);
   }
+}
+
+export function finishWalk(a) {
+  if (a.state !== "walk") return;
+  const target = a.path[0];
+  if (target) a.p.set(target[0], 0, target[1]);
+  a.path.length = 0;
+  a.exit = null;
+  a.state = a.next;
+  a.model.rotation.y = a.angle;
 }

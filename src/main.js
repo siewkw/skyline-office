@@ -3,6 +3,7 @@ import { restore, autosave, save } from "./game/save";
 import { updateAtmosphere, climate } from "./scene/atmosphere";
 import { soundscape, thunder, mute } from "./audio/soundscape";
 
+import { selectedPerson } from "./ui/panels";
 import { hud } from "./ui/hud";
 import { life, staff } from "./characters/life";
 import "./furniture/interior";
@@ -42,7 +43,7 @@ function frame(ms) {
   tick(dt, ms / 1000);
   soundscape(staff, climate.weather);
   autosave(dt);
-  draw();
+  draw(selectedPerson());
   hud(dt);
   frames++;
   const seconds = (ms - start) / 1000;

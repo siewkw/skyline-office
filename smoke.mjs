@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { Matrix4, Vector3 } from "three";
 import { createServer } from "vite";
 const server = await createServer({
-  server: { middlewareMode: true, hmr: false },
+  server: { middlewareMode: true, hmr: false, ws: false },
   appType: "custom",
 });
 try {
@@ -487,6 +487,141 @@ try {
     );
   }
   console.log("All 12 desk screens and keyboards face their chairs");
+
+  // Exercise the real panel renderer and delegated click handler without WebGL.
+  const hud = {};
+  const overlay = {
+    firstChild: {},
+    replaceChildren() {
+      this.innerHTML = "";
+    },
+    querySelector() {
+      return null;
+    },
+  };
+  globalThis.document = {
+    body: {
+      append(node) {
+        assert.equal(node, overlay);
+      },
+    },
+    createElement: () => overlay,
+    querySelector: () => hud,
+  };
+  globalThis.window = { addEventListener() {} };
+  try {
+    const panels = await server.ssrLoadModule("/src/ui/panels.js");
+    const assignments = await server.ssrLoadModule("/src/game/assignments.js");
+    function click(action) {
+      assert(
+        !overlay.hidden &&
+          overlay.innerHTML.includes('data-action="' + action + '"'),
+        action,
+      );
+      overlay.onclick({ target: { closest: () => ({ dataset: { action } }) } });
+    }
+    function modal(page) {
+      assert.equal(hud.inert, !!page);
+      assert.equal(overlay.hidden, !page);
+      assert.equal(
+        overlay.innerHTML.split('role="dialog"').length - 1,
+        page ? 1 : 0,
+      );
+      if (page)
+        assert(overlay.innerHTML.includes('class="sheet ' + page + '"'));
+    }
+    progress.reset(storage);
+    const req = d.enqueue(rootScenarios[0]);
+    panels.action("view-" + req.id);
+    modal("decision");
+    assert.match(overlay.innerHTML, /aria-label="Close"/);
+    assert.match(overlay.innerHTML, />Later<\/button>/);
+    click("close");
+    modal();
+    assert(req.snooze > 0);
+    req.snooze = 0;
+    panels.action("view-" + req.id);
+    panels.open("person", team[4]);
+    modal("person");
+    assert(req.snooze > 0);
+    assert.doesNotMatch(overlay.innerHTML, /· (walk|idle|work)\b/);
+    click("tasks");
+    modal("tasks");
+    click("task0");
+    modal();
+    assert.equal(rewards.notices[0], "Lina is on it: Ship launch deck");
+    assert.equal(assignments.pending.length, 1);
+    const delay = assignments.pending[0].remaining;
+    assert(delay >= 60 && delay <= 180);
+    assignments.updateAssignments(30);
+    panels.open("cozy");
+    assert.match(overlay.innerHTML, /Show all names/);
+    overlay.onchange({ target: { name: "names", checked: true } });
+    click("close");
+    progress.save(storage);
+    progress.reset();
+    assert(progress.restore(storage));
+    assert(progress.preferences.showAllNames);
+    const rep = score.reputation;
+    assignments.updateAssignments(delay - 31);
+    assert.equal(score.reputation, rep);
+    assignments.updateAssignments(2);
+    assert.match(
+      rewards.notices[0],
+      /Lina finished Ship launch deck: .*\+2 Rep/,
+    );
+    assert.equal(rewards.trend("reputation"), "↑");
+    progress.save(storage);
+    assert(progress.restore(storage));
+    assignments.updateAssignments(200);
+    assert.equal(score.reputation, rep + 2);
+    assert.equal(assignments.pending.length, 0);
+
+    sim.staff.forEach((a) => {
+      a.review = false;
+    });
+    panels.action("needsHelp");
+    assert.match(rewards.notices[0], /Nobody needs help/);
+    for (const colleague of team.slice(0, 2))
+      Object.assign(colleague, { state: "work", review: true, wait: 8 });
+    panels.action("needsHelp");
+    assert.equal(panels.selectedPerson(), team[0]);
+    click("needsHelp");
+    assert.equal(panels.selectedPerson(), team[1]);
+    click("approve");
+    modal();
+    assert(!team[1].review);
+
+    sim.callToOffice(team[0]);
+    assert.equal(sim.describe(team[0]), "Walking to your office");
+    panels.action("skipChat");
+    assert.equal(team[0].state, "office");
+    assert.equal(player.state, "sit");
+    assert.equal(player.path.length, 0);
+    sim.cancelChat();
+    const oldSave = { ...initial, done: [0, 1, 2, 3, 4, 5, 6, 7] };
+    delete oldSave.showAllNames;
+    delete oldSave.bonusGranted;
+    delete oldSave.pending;
+    storage[progress.key] = JSON.stringify(oldSave);
+    assert(progress.restore(storage));
+    assert(!progress.preferences.showAllNames);
+    rewards.reward("Client win", 0, 0, null, { reputation: 4 });
+    assert(rewards.bonusGranted);
+    assert.equal(score.reputation, 81);
+    assert.equal(score.morale, initial.score.morale + 6);
+    progress.save(storage);
+    assert(progress.restore(storage));
+    rewards.reward("Check");
+    assert.equal(score.reputation, 81);
+    assert.equal(score.morale, initial.score.morale + 6);
+    console.log(
+      "Panels, help selection, assignments, legacy saves and 9/9 bonus passed",
+    );
+  } finally {
+    delete globalThis.document;
+    delete globalThis.window;
+  }
 } finally {
   await server.close();
 }

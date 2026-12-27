@@ -1,3 +1,5 @@
+import { schedule, tasks, updateAssignments } from "../game/assignments";
+export { tasks };
 import { climate } from "../scene/atmosphere";
 import {
   decisions,
@@ -63,6 +65,7 @@ function visits(dt) {
       vip ? 0xc79221 : 0x945833,
     );
     g.vip = vip;
+    g.visitor = true;
     if (vip) reward("VIP arrived at Reception!");
     guests.push(g);
     g.go(0, 8.1, "check in", 4, pi);
@@ -252,6 +255,7 @@ export function shifts(dt) {
 const support = [host, ...cleaners];
 const roaming = [...team, secretary, ...cleaners];
 export function life(dt, t) {
+  updateAssignments(dt);
   shifts(dt);
   visits(dt);
   actions(dt);
@@ -431,17 +435,12 @@ export function approveHelp(a) {
   say(a, "Thanks for approving the draft!");
   reward("Draft approved", 3, 4, 1);
 }
-export const tasks = [
-  "Ship launch deck",
-  "Prep client pitch",
-  "Audit Q4 notes",
-  "Test new build",
-];
 export function assignTask(a, task) {
-  if (offDuty(a)) return;
+  if (offDuty(a)) return reward("Off duty · Try after 7 am");
   release(a);
   if (a === host || cleaners.includes(a)) a.go(-2, 2, "priority", 18, pi);
   else resume(a);
+  schedule(a, task);
   a.task = task;
   a.review = false;
   say(a, "On it! " + task);
@@ -546,4 +545,52 @@ function actions(dt) {
       1,
     );
   }
+}
+
+const destinations = {
+  work: "desk",
+  coffee: "pantry",
+  brew: "pantry",
+  relax: "lounge",
+  office: "your office",
+  waiting: "your office",
+  papers: "your office",
+  meeting: "meeting room",
+  listen: "meeting room",
+  present: "meeting room",
+  sit: "seat",
+  "check in": "reception",
+  visit: "lounge",
+  deliver: "Adrian",
+};
+const activities = {
+  work: "At desk",
+  sit: "Seated",
+  meeting: "In a meeting",
+  listen: "In a meeting",
+  present: "Presenting",
+  coffee: "On a break",
+  relax: "On a break",
+  play: "On a break",
+  chat: "Chatting",
+  office: "In your office",
+  waiting: "Waiting for you",
+  papers: "Sorting papers",
+  brew: "Making coffee",
+  deliver: "Bringing coffee",
+  mop: "Cleaning",
+  empty: "Emptying bins",
+  priority: "On assignment",
+  "check in": "Checking in",
+  visit: "Visiting",
+  home: "Off duty",
+};
+export function describe(a) {
+  if (a.state === "walk") {
+    if (a.next === "home" || a.next === "exit") return "Heading out";
+    return destinations[a.next]
+      ? "Walking to " + destinations[a.next]
+      : "Walking around";
+  }
+  return activities[a.state] || (a === host ? "At reception" : "Available");
 }

@@ -1,8 +1,10 @@
+import { pending, tasks } from "./assignments";
 import { seasonal } from "../scene/seasonal";
 import { quality, setQuality } from "../scene/quality";
 import {
   score,
   done,
+  bonusGranted,
   decisionCount,
   signedCount,
   restoreRewards,
@@ -13,12 +15,16 @@ import { used, restoreDeck, resetRequests } from "./decisions";
 import { rootScenarios } from "../scenarios";
 import { climate, weathers, syncClimate } from "../scene/atmosphere";
 import { audio, mute, setVolume } from "../audio/soundscape";
+export const preferences = { showAllNames: false };
 export const key = "skyline-office-save-v1";
 export let status = "Saving…";
 export function serialize() {
   return {
     score: { ...score },
     done: [...done],
+    bonusGranted,
+    ...preferences,
+    pending: pending.map((job) => ({ ...job })),
     decisionCount,
     signedCount,
     used: [...used],
@@ -62,6 +68,17 @@ function valid(d) {
 }
 function apply(d) {
   restoreRewards(d);
+  preferences.showAllNames = d.showAllNames === true;
+  pending.length = 0;
+  if (Array.isArray(d.pending))
+    for (const job of d.pending) {
+      if (
+        typeof job?.name === "string" &&
+        tasks.includes(job.task) &&
+        Number.isFinite(job.remaining)
+      )
+        pending.push({ ...job });
+    }
   restoreDeck(d.used);
   for (const k of Object.keys(climate)) climate[k] = d.atmosphere[k];
   setQuality(d.quality);
@@ -86,6 +103,9 @@ function fingerprint() {
   return [
     decisionCount,
     done.size,
+    bonusGranted,
+    preferences.showAllNames,
+    pending.length,
     used.size,
     climate.autoTime,
     climate.autoWeather,

@@ -3,19 +3,21 @@ import { phase, climate } from "../scene/atmosphere";
 import { queue, requestStatus, crisisTime } from "../game/decisions";
 import { updateScreens } from "./screens";
 import "./style.css";
-import { camera, controls, viewport } from "../controls/view";
+import { preferences } from "../game/save";
+import { hovered, camera, controls, viewport } from "../controls/view";
 import { people, player } from "../characters/people";
 import {
   status,
   staff,
+  guests,
   activity,
   labels,
   chat,
   meeting,
   delivery,
 } from "../characters/life";
-import { score, money, goals, done, notices } from "../game/rewards";
-import { action, open, refresh, button } from "./panels";
+import { trend, score, money, goals, done, notices } from "../game/rewards";
+import { selectedPerson, action, open, refresh, button } from "./panels";
 const icons = [
   "M3 20v-2q0-5 6-5t6 5v2 M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7 M16 4q6 3 0 6 M17 13q5 1 4 7",
   "M5 21V3h12v18M2 21h19M9 12h12m-4-4 4 4-4 4",
@@ -32,15 +34,30 @@ const dock = ["Meeting", "Call in", "Coffee", "Announce", "Pantry", "Overview"]
     ),
   )
   .join("");
+const tips = {
+  morale: "How happy the team feels.",
+  focus: "How well the team can concentrate.",
+  reputation: "How much clients trust you. Reach 78 for a goal.",
+  budget: "Money available for office decisions.",
+};
 const ui = document.createElement("main");
 ui.className = "hud";
 ui.innerHTML = `<header class="brand"><b>38</b><section><strong>Skyline HQ</strong><small></small></section></header>
 <nav class="tools">${button("inbox", "Inbox <em>0</em>")}${button("goals", "Goals <em></em>")}<button data-action="mute" aria-label="Unmute"><svg viewBox="0 0 24 24"><path/></svg></button><button data-action="cozy" aria-label="Cozy & Audio"></button><button aria-label="Office guide" data-action="help">?</button></nav>
-<section class="stats"><section id="counts" aria-label="Staff activity"></section><section class="scores"><span></span><span></span><span></span><span></span></section></section>
+<section class="stats"><section id="counts" aria-label="Staff activity"></section><section class="scores">${Object.entries(
+  tips,
+)
+  .map(
+    ([key, tip]) =>
+      `<button data-stat="${key}" aria-description="${tip}" data-tip="${tip}"></button>`,
+  )
+  .join("")}</section></section>
 <section class="bottom"><section class="context"></section><nav class="dock">${dock}</nav></section><section class="toast" role="status"></section>`;
 document.body.append(ui);
 ui.onclick = (e) => {
-  const key = e.target.closest("button")?.dataset.action;
+  const control = e.target.closest("button");
+  if (control?.dataset.stat) control.focus({ preventScroll: true });
+  const key = control?.dataset.action;
   if (key) action(key);
 };
 controls(open);
@@ -50,7 +67,7 @@ const info = ui.querySelector("small"),
 let timer = 0,
   update = 0;
 function sync(dt) {
-  timer -= dt;
+  if (!ui.inert) timer -= dt;
   update -= dt;
   if (update > 0) return;
   update = 0.2;
@@ -81,9 +98,10 @@ function sync(dt) {
     "Rep " + score.reputation,
     "Budget " + money(score.budget, true),
   ];
-  ui.querySelectorAll(".scores span").forEach(
-    (el, i) => (el.textContent = values[i]),
-  );
+  ui.querySelectorAll(".scores button").forEach((el, i) => {
+    const value = values[i] + " " + trend(el.dataset.stat);
+    if (el.textContent !== value) el.textContent = value;
+  });
   const r = queue.find((q) => q.called) || queue.find((q) => q.snooze <= 0);
   const actions =
     (r && !document.querySelector(".sheet.decision,.sheet.signing")
@@ -98,10 +116,16 @@ function sync(dt) {
           true,
         )
       : "") +
+    (!chat &&
+    r?.spot &&
+    (r.asker.state === "walk" || (r.called && player.state === "walk"))
+      ? button("skip-" + r.id, "Skip walk")
+      : "") +
     (chat && !chat.ready
       ? "<span>Waiting for " +
         chat.person.name.split(" ")[0] +
-        " to walk in…</span>"
+        " to walk in…</span>" +
+        button("skipChat", "Skip walk")
       : delivery
         ? "<span>Coffee on its way</span>"
         : "") +
@@ -112,13 +136,15 @@ function sync(dt) {
     context.innerHTML = actions;
     context.source = actions;
   }
-  if (timer <= 0) {
+  if (!ui.inert && timer <= 0) {
     toast.textContent = notices.shift() || "";
     if (toast.textContent) timer = 2.4;
   }
 }
 const counters = labels.map((label) => {
-  const item = document.createElement("section");
+  const help = label === "Needs help";
+  const item = document.createElement(help ? "button" : "section");
+  if (help) item.dataset.action = "needsHelp";
   item.dataset.status = label;
   item.innerHTML = "<i></i>" + label + " <output></output>";
   document.querySelector("#counts").append(item);
@@ -130,18 +156,24 @@ const colors = counters.map((node) =>
 const tags = new Map();
 const totals = labels.map(() => 0);
 const v = player.p.clone();
-let skip = false;
+let skip = false,
+  countTimer = 0;
 export function hud(dt) {
   sync(dt);
+  countTimer -= dt;
   for (const a of people) if (a.ttl > 0) a.ttl -= dt;
   skip = !skip;
   if (!skip) return;
-  totals.fill(0);
-  for (const a of staff) totals[labels.indexOf(activity(a))]++;
+  if (countTimer <= 0) {
+    countTimer = 5;
+    totals.fill(0);
+    for (const a of staff) totals[labels.indexOf(activity(a))]++;
+
+    counters.forEach((node, i) => {
+      if (node.value !== String(totals[i])) node.value = totals[i];
+    });
+  }
   updateScreens(totals, colors, staff, people.length - staff.length - 1);
-  counters.forEach((node, i) => {
-    if (node.value !== String(totals[i])) node.value = totals[i];
-  });
   const current = crisisTime > 0 ? "Handling crisis" : status;
   if (info.textContent !== current) info.textContent = current;
   for (const [a, node] of tags)
@@ -163,6 +195,13 @@ export function hud(dt) {
     v.y += 2.12;
     v.project(camera);
     const hidden =
+      (!preferences.showAllNames &&
+        a !== player &&
+        a !== hovered &&
+        a !== selectedPerson() &&
+        !guests.includes(a) &&
+        activity(a) !== "Needs help" &&
+        !(a.ttl > 0)) ||
       !a.model.visible ||
       Math.abs(v.x) > 1 ||
       Math.abs(v.y) > 1 ||

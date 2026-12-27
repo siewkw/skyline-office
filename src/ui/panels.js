@@ -21,8 +21,17 @@ import {
 } from "../game/decisions";
 import { bindSignature } from "./signature";
 import * as sim from "../characters/life";
-import { player, team, people } from "../characters/people";
-import { score, money, preview, goals, done } from "../game/rewards";
+import { player, team, people, finishWalk } from "../characters/people";
+import {
+  score,
+  money,
+  preview,
+  goals,
+  done,
+  goalRewards,
+  bonusGranted,
+  notices,
+} from "../game/rewards";
 const overlay = document.createElement("section");
 overlay.className = "shade";
 overlay.hidden = true;
@@ -54,8 +63,15 @@ const role = (a) =>
 const name = (a) => a.name.split(" ")[0];
 const status = (a) =>
   sim.chat?.person === a ? sim.chat.status : sim.activity(a);
-const dot = (a) =>
-  '<span data-status="' + status(a) + '"><i></i>' + status(a) + "</span>";
+function dot(a) {
+  const label = status(a);
+  const detail = sim.describe(a);
+  const text =
+    label === "Needs help" || label === "Done"
+      ? label + " · " + detail
+      : detail;
+  return `<span data-status="${label}"><i></i>${text}</span>`;
+}
 const gauge = (label, n) =>
   `<label class="meter">${label} <progress max="100" value="${n}"></progress> ${n}</label>`;
 function opening(a) {
@@ -85,7 +101,15 @@ export function button(key, label, active = false) {
 }
 const list = (items, key, active = () => false) =>
   items.map((v, i) => button(key + i, v, active(i))).join("");
+export function selectedPerson() {
+  return who;
+}
 export function open(key, a) {
+  if (page === "decision" && key && !["decision", "signing"].includes(key))
+    later(request);
+  if (page === "chat" && key && key !== page) sim.cancelChat();
+  const hud = document.querySelector(".hud");
+  if (hud) hud.inert = !!key;
   backdropPressed = false;
   confirming = false;
   page = key;
@@ -107,7 +131,7 @@ export function open(key, a) {
   } else overlay.replaceChildren();
 }
 function person(a, chat) {
-  const head = `<h3>${name(a)} · ${role(a)}</h3>${dot(a)} · ${a.task || a.state}${gauge("Mood", a.mood)}`;
+  const head = `<h3>${name(a)} · ${role(a)}</h3>${dot(a)}${a.task ? " · " + a.task : ""}${gauge("Mood", a.mood)}`;
   if (chat)
     return (
       head +
@@ -123,6 +147,11 @@ function person(a, chat) {
   else {
     if (sim.activity(a) === "Needs help")
       choices += button("approve", "Approve draft", true);
+    if (
+      sim.activity(a) === "Needs help" &&
+      sim.staff.some((b) => b !== a && sim.activity(b) === "Needs help")
+    )
+      choices += button("needsHelp", "Who else needs help?");
     choices += button("talk", "Talk") + button("office", "Call to office");
     if (sim.guests.includes(a))
       choices += a.welcomed ? "" : button("greet", "Greet", true);
@@ -195,6 +224,7 @@ function cozy() {
  <div class="mix">${button("mute", audio.muted ? "Unmute" : "Mute")}<input aria-label="Volume" type="range" min="0" max="100" value="${volume}"><output>${volume}%</output></div>
  <h3>Christmas decor</h3>${choices("christmas", ["on", "off"], seasonal.christmas ? "on" : "off")}
  <h3>Snow</h3>${choices("snow", ["on", "off"], seasonal.snow ? "on" : "off")}
+ <label class="toggle"><input name="names" type="checkbox" ${progress.preferences.showAllNames ? "checked" : ""}> Show all names</label>
  <h3>Quality</h3>${choices("quality", qualities, quality)}
  <h3>Time of day</h3>${choices("time", ["auto", "Morning", "Afternoon", "Sunset", "Night"], climate.autoTime ? "auto" : phase())}
  <h3>Weather</h3>${choices("weather", ["auto", ...weathers], climate.autoWeather ? "auto" : climate.weather)}
@@ -218,12 +248,15 @@ function content() {
     case "help":
       return `<p>You’re Adrian, CEO of Floor 38. Tap or click the floor to walk, a seat to sit, or a person to open their menu. Either mouse button works. On touch, hold to walk even over a person or seat. Pinch or scroll to zoom.</p><p>Choose Stand or a new destination to get up. Find your suite at the back left, the pantry in the middle and the glass meeting room on the right.</p><p>Counts cover 14 staff. Approve red-dot drafts before colleagues finish independently. Tap a dashboard for the roster. Meet VIPs at reception and check Goals for today’s list.</p><p>Ivy announces CEO requests. Inbox holds three. Meet at your desk or open the gold pill. Later buys time, but requests expire after four minutes. Draw or hold to sign documents, then confirm. Watch Budget and Reputation in Overview.</p><p>Open Cozy to set time of day, weather and lo-fi volume. Progress autosaves in this browser. Most staff return at 7 am.</p>`;
     case "goals":
-      return goals
-        .map(
-          (g, i) =>
-            `<p data-goal="${i}" class="${done.has(i) ? "complete" : ""}">${done.has(i) ? "✓" : "○"} &nbsp; ${g}</p>`,
-        )
-        .join("");
+      return (
+        `<p>★ 9/9 ${bonusGranted ? "bonus earned" : "bonus"} · +5 Morale · +3 Rep</p>` +
+        goals
+          .map(
+            (g, i) =>
+              `<p data-goal="${i}" class="${done.has(i) ? "complete" : ""}">${done.has(i) ? "✓" : "○"} &nbsp; ${g} · ${preview({ [goalRewards[i]]: 1 })[0]}</p>`,
+          )
+          .join("")
+      );
     case "meeting":
       return `<div class="options">${button("pick", "Pick 4")}${button("all", "All")}${button("clear", "Clear")}${sim.meeting && !sim.meeting.joined ? button("join", "Join now") : ""}</div><h3>Team · ${selected.size}</h3><div class="chips">${list(invitees.map(name), "member-", (i) => selected.has(invitees[i]))}</div><h3>Topic</h3><div class="options">${list(sim.topics, "topic", (i) => topic === i)}</div><label class="toggle"><input type="checkbox" ${join ? "checked" : ""}> Join meeting</label><button class="highlight wide" data-action="start" ${selected.size ? "" : "disabled"}>Start meeting</button>`;
     case "call":
@@ -272,7 +305,7 @@ function render() {
     cozy: "Cozy & Audio",
     help: "Office guide",
   };
-  const html = `<article class="sheet ${page}" role="dialog" aria-label="${titles[page]}"><header><strong>${page === "person" && who === player ? "My office" : titles[page]}</strong><button aria-label="${page === "decision" ? "Later" : "Close"}" data-action="close">×</button></header>${content()}</article>`;
+  const html = `<article class="sheet ${page}" role="dialog" aria-modal="true" aria-label="${titles[page]}"><header><strong>${page === "person" && who === player ? "My office" : titles[page]}</strong><button aria-label="Close" data-action="close">×</button></header>${content()}</article>`;
   if (overlay.source === html) return;
   const scroll = overlay.firstChild?.scrollTop || 0;
   overlay.innerHTML = html;
@@ -281,7 +314,9 @@ function render() {
   overlay.firstChild.scrollTop = scroll;
 }
 overlay.onchange = (e) => {
-  if (e.target.type === "checkbox") join = e.target.checked;
+  if (e.target.name === "names")
+    progress.preferences.showAllNames = e.target.checked;
+  else if (e.target.type === "checkbox") join = e.target.checked;
 };
 overlay.onsubmit = (e) => {
   e.preventDefault();
@@ -303,7 +338,32 @@ overlay.onclick = (e) => {
 window.addEventListener("keydown", (e) => {
   if (page && e.key === "Escape") action("close");
 });
+let lastHelp = -1;
 export function action(key) {
+  if (key === "needsHelp") {
+    if (page === "person") lastHelp = sim.staff.indexOf(who);
+    for (let step = 1; step <= sim.staff.length; step++) {
+      const i = (lastHelp + step) % sim.staff.length;
+      if (sim.activity(sim.staff[i]) === "Needs help") {
+        lastHelp = i;
+        return open("person", sim.staff[i]);
+      }
+    }
+    if (page === "person") open();
+    notices.unshift("Nobody needs help right now.");
+    return;
+  }
+  if (key === "skipChat" && sim.chat) {
+    finishWalk(sim.chat.person);
+    if (player.seat?.z === -13.5) finishWalk(player);
+    return;
+  }
+  if (key.startsWith("skip-")) {
+    const r = queue.find((q) => key === "skip-" + q.id);
+    if (r?.spot) finishWalk(r.asker);
+    if (r?.called && player.seat?.z === -13.5) finishWalk(player);
+    return;
+  }
   const [cmd, index] = key.split("-");
   if (key === "cozy") return open(key);
   if (key === "mute") {
@@ -373,12 +433,7 @@ export function action(key) {
   )
     return open(key);
   if (key === "invite") return open("meeting", a);
-  if (key === "tasks") {
-    const options = overlay.querySelector(".options");
-    options.innerHTML = list(sim.tasks, "task");
-    page = "tasks";
-    return;
-  }
+  if (key === "tasks") return open("tasks", a);
   if (key.startsWith("member")) {
     const b = invitees[index];
     if (selected.has(b)) selected.delete(b);
