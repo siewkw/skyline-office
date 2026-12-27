@@ -1,73 +1,80 @@
 import { updateScreens } from "./screens";
 import "./style.css";
-import { camera, ray, walk } from "../controls/view";
+import { camera, controls } from "../controls/view";
 import { people, player } from "../characters/people";
-import { status, say, staff, activity, labels } from "../characters/life";
-const touch = navigator.maxTouchPoints > 0;
-document.body.insertAdjacentHTML(
-  "beforeend",
-  `
-<header><b>38</b><section><strong>Skyline HQ</strong><small></small></section></header>
-<section id="counts" aria-label="Staff activity"></section><button aria-label="Office guide">?</button>
-<aside hidden><strong>Office guide</strong><p>You’re Adrian, the CEO. ${touch ? "Tap the floor to walk or a colleague to talk. Hold to walk even over a colleague." : "Right-click the floor to walk, scroll to zoom and click a colleague to talk."}</p><p>Counts cover 14 staff, excluding you and guests. ${touch ? "Tap" : "Click"} a red-dot colleague to approve a draft. They’ll finish independently if you’re busy.</p>The executive suite is at the back left. Find coffee in the center and briefings behind the glass on the right. Meet guests by reception or watch a rally near the entrance.</aside>
-<footer>${touch ? "<span>Tap</span> Move <span>Tap colleague</span> Talk" : "<span>Right-click</span> Move <span>Scroll</span> Zoom <span>Click</span> Talk"}</footer>`,
-);
-const help = document.querySelector("aside"),
-  info = document.querySelector("small");
-document.querySelector("button").onclick = () => (help.hidden = !help.hidden);
-const canvas = document.querySelector("canvas");
-canvas.onclick = (e) => interact(e);
-let start, hold;
-function cancelTouch() {
-  clearTimeout(hold);
-  start = null;
-}
-canvas.addEventListener("touchstart", (e) => {
-  e.preventDefault(); // Suppress the browser's follow-up mouse click.
-  cancelTouch();
-  if (e.touches.length !== 1) return;
-  start = e.touches[0];
-  hold = setTimeout(() => {
-    walk(start);
-    cancelTouch();
-  }, 500);
-}, { passive: false });
-canvas.ontouchmove = (e) => {
-  if (!start) return;
-  const t = e.touches[0];
-  if (e.touches.length !== 1 ||
-      Math.hypot(t.clientX - start.clientX, t.clientY - start.clientY) > 10)
-    cancelTouch();
+import {
+  status,
+  staff,
+  activity,
+  labels,
+  chat,
+  meeting,
+  delivery,
+} from "../characters/life";
+import { score, done, notices } from "../game/rewards";
+import { action, open, refresh, button } from "./panels";
+const icons = [
+  "M3 20v-2q0-5 6-5t6 5v2 M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7 M16 4q6 3 0 6 M17 13q5 1 4 7",
+  "M5 21V3h12v18M2 21h19M9 12h12m-4-4 4 4-4 4",
+  "M3 8h14v7q0 5-7 5t-7-5z M17 9h2q5 4-2 6 M7 2v2m5-2v2",
+  "M3 10l17-6v16L3 14z M6 15l2 6h3l-1-5",
+  "M5 3v6q3 5 6 0V3 M8 3v18 M18 21V3q-6 6-4 11h4",
+  "M4 20V9m8 11V3m8 17v-7",
+];
+const dock = ["Meeting", "Call in", "Coffee", "Announce", "Pantry", "Overview"]
+  .map((label, i) =>
+    button(
+      ["meeting", "call", "coffee", "announce", "pantry", "overview"][i],
+      `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[i]}"/></svg>${label}`,
+    ),
+  )
+  .join("");
+const ui = document.createElement("main");
+ui.className = "hud";
+ui.innerHTML = `<header class="brand"><b>38</b><section><strong>Skyline HQ</strong><small></small></section></header>
+<nav class="tools">${button("goals", "Goals <em></em>")}<button aria-label="Office guide" data-action="help">?</button></nav>
+<section class="stats"><section id="counts" aria-label="Staff activity"></section><section class="scores"><span></span><span></span></section></section>
+<section class="bottom"><section class="context"></section><nav class="dock">${dock}</nav></section><section class="toast" role="status"></section>`;
+document.body.append(ui);
+ui.onclick = (e) => {
+  const key = e.target.closest("button")?.dataset.action;
+  if (key) action(key);
 };
-canvas.ontouchcancel = cancelTouch;
-canvas.ontouchend = (e) => {
-  if (start && !e.touches.length) interact(start, true);
-  cancelTouch();
-};
-function interact(e, tap = false) {
-  const hit = ray(e).intersectObjects(people.map((a) => a.model))[0];
-  const a = people.find((a) => a.model === hit?.object.parent);
-  if (!a && tap) return walk(e);
-  if (a && activity(a) === "Needs help") {
-    a.review = false;
-    a.wait = 4;
-    return say(a, "Thanks for approving the draft!");
+controls(open);
+const info = ui.querySelector("small"),
+  context = ui.querySelector(".context"),
+  toast = ui.querySelector(".toast");
+let timer = 0,
+  update = 0;
+function sync(dt) {
+  timer -= dt;
+  update -= dt;
+  if (update > 0) return;
+  update = 0.2;
+  refresh();
+  ui.querySelector("em").textContent = done.size + "/6";
+  ui.querySelector(".scores span").textContent = "Morale " + score.morale;
+  ui.querySelector(".scores span:last-child").textContent =
+    "Focus " + score.focus;
+  const actions =
+    (chat && !chat.ready
+      ? "<span>Waiting for " +
+        chat.person.name.split(" ")[0] +
+        " to walk in…</span>"
+      : delivery
+        ? "<span>Coffee on its way</span>"
+        : "") +
+    (meeting && !meeting.joined ? button("join", "Join") : "") +
+    (meeting?.called ? button("end", "End") : "") +
+    (player.state === "sit" ? button("stand", "Stand") : "");
+  if (context.source !== actions) {
+    context.innerHTML = actions;
+    context.source = actions;
   }
-  if (a && activity(a) === "Done") return say(a, "Draft sent!");
-  if (a)
-    say(
-      a,
-      a === player
-        ? "Time for a floor walk."
-        : {
-            work: "Just finishing the prototype.",
-            coffee: "Want a latte?",
-            meeting: "We saved you a seat!",
-            play: "First to eleven!",
-            mop: "Careful, wet floor!",
-            visit: "Lovely view up here.",
-          }[a.state] || "Hi Adrian! Good to see you.",
-    );
+  if (timer <= 0) {
+    toast.textContent = notices.shift() || "";
+    if (toast.textContent) timer = 2.4;
+  }
 }
 const counters = labels.map((label) => {
   const item = document.createElement("section");
@@ -81,6 +88,7 @@ const colors = counters.map((node) =>
 );
 const tags = new Map();
 export function hud(dt) {
+  sync(dt);
   const totals = labels.map(() => 0);
   for (const a of staff) totals[labels.indexOf(activity(a))]++;
   updateScreens(totals, colors, staff, people.length - staff.length - 1);
@@ -98,21 +106,26 @@ export function hud(dt) {
       const tag = document.createElement("div");
       tag.textContent = a.name;
       tag.prepend(document.createElement("i"));
-      if (a === player) tag.className = "ceo";
+      tag.className = "tag" + (a === player ? " ceo" : a.vip ? " vip" : "");
       document.body.append(tag);
       tags.set(a, tag);
     }
     const tag = tags.get(a),
       v = a.p.clone();
     const label = activity(a);
+    if (a.seat) tag.dataset.seatId = a.seat.id;
+    else delete tag.dataset.seatId;
     if (tag.dataset.status !== label) {
       tag.dataset.status = label;
       tag.setAttribute("aria-label", a.name + ", " + label);
     }
     v.y += 2;
     v.project(camera);
-    tag.style.left = (v.x + 1) * 50 + "%";
-    tag.style.top = (1 - v.y) * 50 + "%";
+    tag.hidden = Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || Math.abs(v.z) > 1;
+    if (!tag.hidden) {
+      tag.style.left = (v.x + 1) * 50 + "%";
+      tag.style.top = (1 - v.y) * 50 + "%";
+    }
     if (a.ttl > 0) {
       a.ttl -= dt;
       tag.dataset.line = a.line;

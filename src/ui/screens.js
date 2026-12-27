@@ -1,3 +1,4 @@
+import { score } from "../game/rewards";
 import * as T from "three";
 import { scene } from "../scene/world";
 import { labels } from "../characters/life";
@@ -32,6 +33,14 @@ function panel(x, z, title) {
       ctx.fillRect(215, y - 21, (210 * value) / 14, 20);
       ctx.fillText(value, 448, y);
     });
+    if (title.startsWith("WELCOME")) {
+      ctx.fillStyle = "#ffce81";
+      ctx.fillText(
+        "Morale " + score.morale + "    Focus " + score.focus,
+        24,
+        242,
+      );
+    }
     map.needsUpdate = true;
   };
 }
@@ -43,7 +52,7 @@ export function updateScreens(totals, colors, staff, guests) {
   const tasks = ["work", "meeting", "walk", "coffee"].map(
     (state) => staff.filter((a) => a.state === state).length,
   );
-  const key = [...totals, ...tasks, guests].join();
+  const key = [...totals, ...tasks, guests, score.morale, score.focus].join();
   if (last === key) return;
   last = key;
   staffPanel(

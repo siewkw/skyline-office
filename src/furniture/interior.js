@@ -1,4 +1,4 @@
-import { seat } from "../characters/path";
+import { register, target } from "./seats";
 import * as T from "three";
 import {
   scene,
@@ -16,7 +16,7 @@ const mint = 0x48d4bb,
   gold = 0xffac35,
   coral = 0xef6745;
 function chair(x, z, s = 1) {
-  seat(x, z);
+  register(x, z, s);
   box(x, 0.5, z, 0.72, 0.15, 0.65, dark);
   box(x, 0.28, z, 0.1, 0.48, 0.1, dark);
   box(x, 0.08, z, 0.7, 0.07, 0.09, dark);
@@ -35,7 +35,15 @@ for (const [x, z] of [...desks, [-3, 0]]) {
       0.01,
       [mint, white, gold, mint][j],
     );
-  box(x + 0.72, 1, z - 0.8, 0.19, 0.21, 0.19, gold);
+  box(
+    x + (x === -4 && z === 1 ? -0.72 : 0.72),
+    1,
+    z - 0.8,
+    0.19,
+    0.21,
+    0.19,
+    gold,
+  );
 }
 chair(-11, -13.5, -1);
 box(-11, 1.15, -13.85, 0.94, 1.45, 0.2, dark);
@@ -54,6 +62,7 @@ chair(-12.5, -10);
 chair(-9.5, -10);
 box(-11, 0.012, -6, 7, 0.02, 4.3, 0xe6d6b9);
 solid(-11, 0.35, -7.5, 5, 0.64, 1.55, 0x193e4a);
+for (const x of [-12.5, -11, -9.5]) register(x, -7.4, -1, -6.2);
 box(-11, 1, -8.12, 5, 0.93, 0.33, blue);
 for (let x of [-12.5, -11, -9.5]) box(x, 0.7, -7.4, 1.46, 0.24, 1.12, blue);
 for (let x of [-13.4, -8.6]) box(x, 0.86, -7.5, 0.36, 0.5, 1.54, 0x193e4a);
@@ -130,6 +139,7 @@ box(9, 0.02, 2, 8, 0.03, 7, 0xe6d6b9);
 for (let s of [-1, 1]) {
   const z = 2 + s * 2;
   solid(9, 0.32, z, 5, 0.58, 1.25, blue);
+  for (const x of [7.5, 9, 10.5]) register(x, z, s, z - 1.2 * s);
   box(9, 0.87, z + s * 0.57, 5, 0.8, 0.3, blue);
   for (let x of [7.5, 9, 10.5])
     box(x, 0.64, z, x === 9 ? 1.46 : 1.48, 0.21, 1, 0x39999c);
@@ -151,6 +161,13 @@ for (const [x, z] of [
   [1, 4.86],
 ])
   box(x, 1.94, z, 3.56, 1.93, 0.14, dark);
+for (const [x, z] of [
+  [-14, -2.8],
+  [-9.8, -2.8],
+  [1, 4.94],
+])
+  target(x, 1.94, z, 3.56, 1.93, 0.16);
+target(11.5, 2, -10.7, 5, 2.4, 0.16);
 // Batch repeated geometry to keep draw calls low
 const batches = new Map();
 for (const mesh of [...scene.children]) {

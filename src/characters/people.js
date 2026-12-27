@@ -1,50 +1,22 @@
-import * as T from "three";
-import { scene, box, dark, desks } from "../scene/world";
+import { createCharacterModel } from "./model";
+import { scene, desks } from "../scene/world";
 import { route } from "./path";
 export const people = [];
 export function person(name, x, z, color) {
-  const model = new T.Group(),
-    p = model.position;
+  const { model, legs, arms, prop } = createCharacterModel(
+    color,
+    people.length,
+    {},
+  );
+  const p = model.position;
   scene.add(model);
   p.set(x, 0, z);
-  const legs = [];
-  for (const s of [-1, 1])
-    legs.push(box(0.13 * s, 0.31, 0, 0.21, 0.62, 0.26, dark, model));
-  box(0, 0.9, 0, 0.55, 0.62, 0.34, color, model);
-  box(0, 1.47, 0, 0.52, 0.52, 0.5, 0xf1ae80, model);
-  box(0, 1.72, 0, 0.55, 0.18, 0.53, dark, model);
-
-  const arms = [-1, 1].map((s) =>
-    box(0.36 * s, 0.91, 0, 0.16, 0.54, 0.24, color, model),
-  );
-  for (const s of [-1, 1]) {
-    box(0.12 * s, 1.5, 0.26, 0.05, 0.07, 0.02, dark, model);
-    box(0.13 * s, 0.07, 0.045, 0.22, 0.14, 0.34, 0x192837, model);
-  }
-  box(
-    0,
-    1.61,
-    -0.22,
-    0.55,
-    people.length % 3 === 1 ? 0.71 : 0.3,
-    0.15,
-    dark,
-    model,
-  );
-  box(
-    0,
-    1.04,
-    0.18,
-    0.1,
-    0.32,
-    0.02,
-    people.length ? 0xffffff : 0xffab32,
-    model,
-  );
-  model.children.forEach((c) => (c.castShadow = true));
-  const prop = box(0.39, 0.86, 0.31, 0.22, 0.24, 0.22, 0xffffff, model);
-  prop.visible = false;
   const a = {
+    angle: 0,
+    wave: 0,
+    turn: 0,
+    cup: 0,
+    mood: 72,
     arms,
     prop,
     name,
@@ -55,7 +27,19 @@ export function person(name, x, z, color) {
     path: [],
     wait: Math.random() * 6,
     go(x, z, next = "idle", duration = 5, angle = 0) {
-      this.path = route(p, x, z, ["work", "meeting"].includes(next));
+      // Always leave a cushion through its approach, including mid-slide retargets.
+      const exit =
+        this.seat?.sofa && this.path.length <= 1 ? this.seat : this.exit;
+      this.exit = exit;
+      this.seat = null;
+      const from = exit ? { x: exit.x, z: exit.approach } : p;
+      this.path = route(
+        from,
+        x,
+        z,
+        ["work", "meeting", "sit", "office"].includes(next),
+      );
+      if (exit) this.path.push([from.x, from.z]);
       Object.assign(this, { state: "walk", next, wait: duration, angle });
     },
   };
@@ -85,17 +69,20 @@ export function tick(dt, t) {
       if (r <= step) {
         a.p.set(x, 0, z);
         a.path.pop();
+        a.exit = null;
       } else {
         a.p.x += (dx * step) / r;
         a.p.z += (dz * step) / r;
       }
     } else if (a.state === "walk") {
       a.state = a.next;
-      if (a !== player) a.model.rotation.y = a.angle;
+      if (a !== player || a.seat) a.model.rotation.y = a.angle;
     } else a.wait -= dt;
 
-    const seated = ["work", "meeting", "relax"].includes(a.state);
-    a.p.y = seated ? -0.07 : 0;
+    const seated = ["work", "meeting", "relax", "sit", "office"].includes(
+      a.state,
+    );
+    a.p.y = seated ? (a.seat?.sofa ? 0.15 : -0.07) : 0;
     a.legs.forEach((l) => {
       l.position.z = seated ? 0.23 : 0;
       l.position.y = seated ? 0.42 : 0.31;
@@ -110,11 +97,19 @@ export function tick(dt, t) {
               ? -0.8
               : 0),
     );
-    a.prop.visible = ["coffee", "play", "mop", "papers", "empty"].includes(
-      a.state,
-    );
+    if ((a.wave -= dt) > 0)
+      a.arms[1].rotation.x = -2.5 + 0.35 * Math.sin(t * 10);
+    if (a.turn > 0) {
+      a.turn -= dt;
+      if (a.turn > 0)
+        a.model.rotation.y = Math.atan2(player.p.x - a.p.x, player.p.z - a.p.z);
+      else if (a.state !== "walk") a.model.rotation.y = a.angle;
+    }
+    a.prop.visible =
+      (a.cup -= dt) > 0 ||
+      ["coffee", "play", "mop", "papers", "empty"].includes(a.state);
     if (a.state === "papers") a.prop.scale.set(0.4, 0.06, 0.48);
-    if (a.state === "coffee") a.prop.scale.set(0.2, 0.24, 0.2);
+    if (a.cup > 0 || a.state === "coffee") a.prop.scale.set(0.2, 0.24, 0.2);
     if (a.state === "play") a.prop.scale.set(0.33, 0.33, 0.08);
     a.legs.forEach(
       (l, i) =>

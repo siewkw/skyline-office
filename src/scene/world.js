@@ -116,7 +116,9 @@ export const desks = [];
 for (let z of [0, 3.8])
   for (let i = 0; i < 5; i++) {
     let x = -14 + i * 2.5;
-    table(x, z, 2.46, 1.2);
+    // Leave clearance beside Ivy’s chair at (-3, 0).
+    if (i === 4 && z === 0) table(x - 0.37, z, 1.72, 1.2);
+    else table(x, z, 2.46, 1.2);
     monitor(x, z - 0.2);
     desks.push([x, z + 1]);
   }

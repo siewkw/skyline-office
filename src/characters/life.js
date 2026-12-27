@@ -1,8 +1,10 @@
-import { people, person, team } from "./people";
-import { scene, desks, box, white, blue, dark } from "../scene/world";
+import { player, people, person, team } from "./people";
+import { scene, desks, box, blue } from "../scene/world";
 import { ball } from "../furniture/interior";
+import { seats } from "../furniture/seats";
+import { done, reward } from "../game/rewards";
 const pi = Math.PI;
-const secretary = person("Ivy · Secretary", -3, 0, 0xab4775);
+export const secretary = person("Ivy · Secretary", -3, 0, 0xab4775);
 const host = person("Mei · Reception", 0, 5.9, blue);
 const cleaners = [
   person("Sam · Cleaning", -5, 6, blue),
@@ -17,8 +19,11 @@ export function say(a, line) {
   a.ttl = 3.6;
 }
 function work(a) {
+  a.task = null;
   a.review = Math.random() < 0.35;
   const [x, z] = a === secretary ? [-3, 0] : desks[team.indexOf(a)];
+  if (player.seat?.x === x && player.seat.z === z)
+    return a.go(x, z + 1, "explore", 4);
   a.go(x, z, "work", 10 + Math.random() * 22, pi);
 }
 team.forEach(work);
@@ -30,26 +35,34 @@ secretary.prop.scale.set(0.4, 0.06, 0.48);
 let guestTimer = 0,
   count = 0,
   meetingTimer = 23,
-  meeting = null,
   round = 0,
   pairTimer = 0,
   pair = null;
 export let status = "Open office";
-const guests = [];
+export const guests = [];
+export let meeting = null,
+  chat = null,
+  delivery = null,
+  party = null;
 function visits(dt) {
-  if ((guestTimer -= dt) <= 0) {
+  if ((guestTimer -= dt) <= 0 && guests.length < 4) {
+    const vip = ++count % 3 === 0;
     const g = person(
-      ["Asha", "Jun", "Tom", "Bea", "Leo"][count++ % 5] + " · Guest",
+      vip
+        ? ["Elena", "Marco", "Sora"][(count / 3 - 1) % 3] + " · VIP"
+        : ["Asha", "Jun", "Tom", "Bea", "Leo"][(count - 1) % 5] + " · Guest",
       0,
       10,
-      0x945833,
+      vip ? 0xc79221 : 0x945833,
     );
+    g.vip = vip;
+    if (vip) reward("VIP arrived at Reception!");
     guests.push(g);
     g.go(0, 8.1, "check in", 4, pi);
-    guestTimer = 19;
+    guestTimer = count <= 2 ? 9 : 19;
   }
   for (const g of [...guests]) {
-    if (g.state === "walk") continue;
+    if (chat?.person === g || g.state === "walk") continue;
     if (g.state === "check in" && !g.greeted) {
       say(host, "Welcome to Floor 38!");
       say(g, "Hi, I’m here for my visit.");
@@ -66,54 +79,109 @@ function visits(dt) {
     }
   }
 }
+const tableSeats = seats.filter((s) => [-5.75, -8.25].includes(s.z));
+const ends = [
+  [7.5, -6],
+  [7.5, -7.5],
+  [15.5, -6],
+  [15.5, -7.5],
+  [15.5, -9],
+];
+function arrange() {
+  const { group } = meeting;
+  const available = tableSeats.filter((s) => s !== player.seat);
+  group.slice(1).forEach((a, i) => {
+    const s = available[i];
+    if (s) a.go(s.x, s.z, "meeting", Infinity, s.angle);
+    else {
+      const [x, z] = ends[i - available.length];
+      a.go(x, z, "listen", Infinity, x < 10 ? pi / 2 : -pi / 2);
+    }
+  });
+}
+export function endMeeting() {
+  if (!meeting) return;
+  meeting.group.forEach(resume);
+  if (meeting.joined) stand();
+  meeting = null;
+  meetingTimer = 120;
+  status = "Open office";
+}
+export function joinMeeting() {
+  if (!meeting) return;
+  sit(tableSeats[0]);
+  meeting.joined = true;
+}
+export const topics = [
+  "Launch sync",
+  "Sprint review",
+  "Client update",
+  "Design jam",
+];
+const lines = [
+  ["Our launch numbers are in!", "What’s next for launch?"],
+  ["We shipped eight fixes!", "Any blockers next sprint?"],
+  ["The client loves the demo.", "Can we book a follow-up?"],
+  ["Let’s sketch the new lobby.", "More plants by reception?"],
+];
+export function callMeeting(
+  group,
+  topic = topics[0],
+  join = true,
+  ambient = false,
+) {
+  if (!group.length) return;
+  endMeeting();
+  if (join || group.includes(chat?.person)) cancelChat();
+  group.forEach((a) => {
+    release(a);
+    a.task = null;
+  });
+  meeting = {
+    group: [...group],
+    topic,
+    called: !ambient,
+    joined: false,
+    time: 0,
+  };
+  group[0].go(8.75, -9.75, "present", Infinity, 0.5);
+  status = "Gathering · " + group.length + " staff";
+  if (join) joinMeeting();
+  else arrange();
+  if (!ambient) reward(topic + " · Room booked", 2, 3, 2);
+}
 function meetings(dt) {
   if (!meeting && (meetingTimer -= dt) <= 0) {
     const group = team
-      .filter((a) => !pair?.members.includes(a))
+      .filter((a) => free(a) && !a.task)
       .sort(() => Math.random() - 0.5)
-      .slice(0, 3 + (round++ % 4));
-    meeting = { group, phase: "arrive", time: 0 };
-    group.forEach((a, i) =>
-      a.go(
-        9.5 + 2 * (i % 3),
-        i < 3 ? -5.75 : -8.25,
-        "meeting",
-        Infinity,
-        i < 3 ? pi : 0,
-      ),
-    );
-    status = "Gathering · " + group.length + " staff";
+      .slice(0, 3 + (round % 4));
+    if (group.length < 3) return;
+    round++;
+    callMeeting(group, topics[0], false, true);
   }
   if (!meeting) return;
-  const { group, phase } = meeting,
-    lead = group[0];
-  if (group.some((a) => a.state === "walk")) return;
+  const { group, time, topic, joined } = meeting;
+  if (
+    group.some((a) => a.state === "walk") ||
+    (joined && player.state === "walk")
+  )
+    return;
+  status = "Team briefing · " + group.length + " staff";
+  const [line, question] = lines[topics.indexOf(topic)] || lines[0];
+  if (!time) say(group[0], line);
   meeting.time += dt;
-  if (phase === "arrive" && meeting.time > 3) {
-    lead.go(8.75, -9.75, "present", Infinity, 0.5);
-    meeting.phase = "talk";
-    meeting.time = 0;
-  } else if (phase === "talk") {
-    status = "Team briefing · " + group.length + " staff";
-    if (meeting.time < dt * 1.1) say(lead, "Our launch numbers are in!");
-    if (meeting.time > 8 && !meeting.question) {
-      say(group[1], "Ready for the next release?");
-      meeting.question = true;
-    }
-    if (meeting.time > 18) {
-      group.forEach(work);
-      meeting = null;
-      meetingTimer = 120;
-      status = "Open office";
-    }
-  }
+  if (time < 8 && meeting.time >= 8)
+    say(group[1] || (joined ? player : group[0]), question);
+  if (time > 20) endMeeting();
 }
 function pairs(dt, t) {
   if (!pair && (pairTimer -= dt) <= 0) {
     const members = team
-      .filter((a) => !meeting?.group.includes(a))
+      .filter((a) => free(a) && !a.task)
       .sort(() => Math.random() - 0.5)
       .slice(0, 2);
+    if (members.length < 2) return;
     const play = Math.random() < 0.5;
     pair = { members, play, time: 0 };
     members.forEach((a, i) =>
@@ -144,10 +212,18 @@ function pairs(dt, t) {
 }
 export function life(dt, t) {
   visits(dt);
+  actions(dt);
   meetings(dt);
   pairs(dt, t);
+  for (const a of [host, ...cleaners]) {
+    if (a.state === "priority" && a.wait <= 0) {
+      a.task = null;
+      resume(a);
+    }
+  }
   for (const a of [...team, secretary, ...cleaners]) {
-    if (a.state === "walk" || a.wait > 0) continue;
+    if (!free(a) || a.state === "walk" || a.wait > 0) continue;
+    a.task = null;
     if (cleaners.includes(a)) {
       const x = a === cleaners[0] ? -5.25 : 14;
       if (Math.random() < 0.32) a.go(x, 5.75, "empty", 3, pi);
@@ -173,8 +249,236 @@ export function activity(a) {
   }
   if (
     a === host ||
-    ["work", "mop", "empty", "papers", "meeting", "present"].includes(task)
+    [
+      "work",
+      "mop",
+      "empty",
+      "papers",
+      "meeting",
+      "present",
+      "priority",
+      "listen",
+      "deliver",
+      "brew",
+    ].includes(task)
   )
     return "Working";
   return task === "exit" ? "Done" : "Idle";
+}
+
+function free(a) {
+  return (
+    !meeting?.group.includes(a) &&
+    !pair?.members.includes(a) &&
+    !party?.members.includes(a) &&
+    chat?.person !== a &&
+    !(delivery && a === secretary)
+  );
+}
+function resume(a) {
+  a.task = null;
+  if (guests.includes(a)) a.go(0, 10.5, "exit", 0);
+  else if (a === host) a.go(0, 5.9, "idle", Infinity);
+  else if (cleaners.includes(a)) a.go(0, 3, "mop", 3);
+  else work(a);
+}
+function release(a) {
+  if (pair?.members.includes(a)) {
+    pair.members.filter((b) => b !== a).forEach(resume);
+    pair = null;
+    pairTimer = 5;
+  }
+  if (party?.members.includes(a))
+    party.members = party.members.filter((b) => b !== a);
+  if (meeting?.group.includes(a)) endMeeting();
+  if (chat?.person === a) cancelChat();
+  if (a === secretary && delivery) {
+    delivery = null;
+    a.cup = 0;
+    reward("Coffee order cancelled");
+  }
+}
+export function walkTo(x, z) {
+  if (meeting) meeting.joined = false;
+  player.go(x, z);
+}
+export function stand() {
+  const s = player.seat;
+  if (s?.sofa) walkTo(s.x, s.approach);
+  else if (s) walkTo(s.x, s.z - Math.cos(s.angle));
+  else walkTo(player.p.x, player.p.z);
+}
+export function sit(s) {
+  if (meeting) meeting.joined = false;
+  player.go(s.x, s.approach, "sit", Infinity, s.angle);
+  player.seat = s;
+  if (s.sofa) player.path.unshift([s.x, s.z]);
+  const owner =
+    staff[desks.findIndex(([x, z]) => x === s.x && z === s.z)] ||
+    (s.x === -3 && s.z === 0 ? secretary : null);
+  if (owner && free(owner)) owner.go(s.x, s.z + 1, "explore", 5);
+  if (meeting && tableSeats.includes(s)) {
+    meeting.joined = true;
+    arrange();
+  }
+}
+export function cancelChat() {
+  if (chat) {
+    const a = chat.person;
+    chat = null;
+    resume(a);
+  }
+}
+export function callToOffice(a) {
+  cancelChat();
+  release(a);
+  chat = { person: a, status: activity(a), ready: false };
+  sit(seats.find((s) => s.z === -13.5));
+  a.go(-9.5, -10, "office", Infinity, pi);
+}
+export function reply(choice) {
+  if (!chat?.ready) return;
+  const a = chat.person,
+    chatStatus = chat.status;
+  say(
+    player,
+    [
+      "Approved. You’ve got this!",
+      "Let’s prioritize the pitch.",
+      "Thanks for dropping in!",
+    ][choice],
+  );
+  a.mood = Math.min(100, a.mood + 8);
+  reward("1:1 complete", 4, choice === 1 ? 5 : 2, 3);
+  cancelChat();
+  if (choice === 0 && chatStatus === "Needs help")
+    reward("Draft approved", 2, 3, 1);
+  if (choice === 1 && team.includes(a)) assignTask(a, tasks[1]);
+  else {
+    a.review = false;
+    say(a, choice === 0 ? "That really helps!" : "Thanks, Adrian!");
+  }
+}
+export function approveHelp(a) {
+  if (activity(a) !== "Needs help") return;
+  a.review = false;
+  a.wait = 4;
+  a.mood = Math.min(100, a.mood + 6);
+  say(a, "Thanks for approving the draft!");
+  reward("Draft approved", 3, 4, 1);
+}
+export const tasks = [
+  "Ship launch deck",
+  "Prep client pitch",
+  "Audit Q4 notes",
+  "Test new build",
+];
+export function assignTask(a, task) {
+  release(a);
+  if (a === host || cleaners.includes(a)) a.go(-2, 2, "priority", 18, pi);
+  else resume(a);
+  a.task = task;
+  a.review = false;
+  say(a, "On it! " + task);
+}
+export function praise(a) {
+  a.mood = Math.min(100, a.mood + 5);
+  say(a, "You made my day!");
+  reward("Praised " + a.name, 2);
+}
+export function greetGuest(a) {
+  if (a.welcomed) return;
+  a.welcomed = true;
+  say(a, "What a warm welcome!");
+  reward(
+    a.vip ? "VIP impressed!" : "Guest welcomed",
+    a.vip ? 8 : 2,
+    a.vip ? 6 : 1,
+    5,
+  );
+}
+export function requestCoffee() {
+  if (delivery) return;
+  release(secretary);
+  delivery = "fetch";
+  secretary.go(-2, -8.75, "brew", 1, pi);
+  reward("Ivy is brewing coffee", 0, 0, 4);
+}
+export function announce(text) {
+  player.wave = 3;
+  say(player, text.trim().slice(0, 60));
+  staff
+    .filter((a) => a.p.distanceTo(player.p) < 9)
+    .forEach((a, i) => {
+      a.turn = 2;
+      if (i < 3) say(a, ["Cheers!", "Love it!", "Yes!"][i]);
+    });
+  reward("Announcement sent", 4, 1, 5);
+}
+export function pantryBreak() {
+  if (party) return;
+  const members = team.filter((a) => free(a) && !a.task).slice(0, 4);
+  if (members.length < 3) return reward("Team busy · Try after the meeting");
+  party = { members, time: 0 };
+  walkTo(-2, -6);
+  members.forEach((a, i) => a.go(-3 + i * 1.25, -8, "coffee", Infinity));
+  reward("Pantry break · Coffee together", 4, 1);
+}
+let eventTimer = 65;
+function actions(dt) {
+  if (player.state === "sit" && !done.has(0)) {
+    reward("Seat taken", 0, 0, 0);
+  }
+  if (chat && !chat.ready && chat.person.state === "office") chat.ready = true;
+  if (delivery) {
+    const a = secretary;
+    if (delivery === "fetch" && a.state === "brew" && a.wait <= 0) {
+      delivery = "carry";
+      a.cup = Infinity;
+    }
+    if (delivery === "carry") {
+      const { x, z } = player.p;
+      if (a.p.distanceTo(player.p) < 1.55) {
+        delivery = null;
+        a.cup = 0;
+        player.cup = 5;
+        say(a, "Your coffee, Adrian!");
+        work(a);
+        reward("Fresh coffee · Enjoy!", 3, 5);
+      } else if (a.state !== "walk" || Math.hypot(a.dx - x, a.dz - z) > 1.5) {
+        a.dx = x;
+        a.dz = z;
+        a.go(
+          x,
+          player.seat?.sofa ? player.seat.approach : z,
+          "deliver",
+          Infinity,
+        );
+      }
+    }
+  }
+  if (party && party.members.every((a) => a.state !== "walk")) {
+    if (!party.time)
+      party.members.forEach((a, i) =>
+        say(a, ["Latte?", "Two sugars!", "I needed this.", "Cheers!"][i]),
+      );
+    if (player.p.distanceTo({ x: -2, y: 0, z: -6 }) < 2) player.cup = 3;
+    party.time += dt;
+    if (party.time > 9) {
+      party.members.forEach(work);
+      party = null;
+    }
+  }
+  if ((eventTimer -= dt) <= 0) {
+    eventTimer = 55 + Math.random() * 30;
+    reward(
+      [
+        "Client kudos · Great work!",
+        "Fresh espresso batch",
+        "Vibe check · Looking good!",
+      ][Math.floor(Math.random() * 3)],
+      1,
+      1,
+    );
+  }
 }

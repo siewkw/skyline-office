@@ -24,3 +24,13 @@ POLISH: DONE
 
 ## Deployment
 Published on GitHub Pages at https://siewkw.github.io/skyline-office/ from the root of gh-pages.
+
+## Round 2
+- Moved the unchanged character meshes into src/characters/model.js. The 14 staff, roaming, guest visits, meetings, dashboards and original environment remain active.
+- Added 23 chair targets, nine sofa cushions with approach and exit paths, and four interactive displays. Trimmed the end of the adjacent desk to clear Ivy’s chair.
+- Tap or click the floor to walk, a seat to sit, or a character for actions. Both mouse buttons work. Use the wheel or pinch to zoom and hold on touch to force a walk.
+- Added meetings with overflow seating and presenter dialogue, office conversations, tasks, draft approvals, praise, Ivy’s coffee delivery, announcements, pantry breaks and VIP greetings.
+- Added a responsive CEO dock, live team overview, Morale and Focus, six session goals, office events and notifications.
+- Verified the original 750-second simulation and extended seat and action tests with npm test. Checked npm run build and browser layouts at 390×844 and 1280×800.
+
+ROUND2: DONE
