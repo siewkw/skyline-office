@@ -5,6 +5,10 @@ const overlay = document.createElement("section");
 overlay.className = "shade";
 overlay.hidden = true;
 document.body.append(overlay);
+let backdropPressed = false;
+overlay.onpointerdown = (e) => {
+  backdropPressed = e.target === overlay;
+};
 const presets = [
   "Great launch team!",
   "Coffee is on me!",
@@ -60,6 +64,7 @@ export function button(key, label, active = false) {
 const list = (items, key, active = () => false) =>
   items.map((v, i) => button(key + i, v, active(i))).join("");
 export function open(key, a) {
+  backdropPressed = false;
   page = key;
   who = a;
   overlay.source = null;
@@ -179,7 +184,11 @@ overlay.onsubmit = (e) => {
   }
 };
 overlay.onclick = (e) => {
-  if (e.target === overlay) return action("close");
+  // A canvas tap can send its compatibility click to the newly opened backdrop.
+  if (e.target === overlay) {
+    if (backdropPressed) action("close");
+    return;
+  }
   const key = e.target.closest("button")?.dataset.action;
   if (key && key !== "send") action(key);
 };

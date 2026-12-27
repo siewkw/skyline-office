@@ -88,10 +88,7 @@ function pick(e) {
   // Feet and chair arms remain seat targets beneath a seated colleague.
   if (
     object &&
-    (!person ||
-      (object.object.userData.seatId
-        ? body.point.y < 0.75
-        : object.distance < body.distance))
+    (!person || (object.object.userData.seatId && body.point.y < 0.75))
   )
     return object.object.userData;
   if (person) return { person };
