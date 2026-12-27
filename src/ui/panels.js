@@ -1,3 +1,6 @@
+import { cozy as settings, photo } from "../game/cozy";
+import { takeRecap } from "../game/day";
+import { rooms, roomCount } from "../furniture/rooms";
 import { seasonal } from "../scene/seasonal";
 import { quality, choices as qualities, setQuality } from "../scene/quality";
 import { catalog, decorState, setDecor } from "../game/decor";
@@ -221,6 +224,9 @@ function choices(cmd, items, current) {
 function cozy() {
   const volume = Math.round(audio.volume * 100);
   return `<div class="clock">${clock()}</div>
+ <label class="toggle"><input name="chill" type="checkbox" ${settings.chill ? "checked" : ""}> Chill mode</label>
+ <small>Fewer visitors, gentler losses and no expiring requests.</small>
+ <p>${button("photo", "Photo mode", true)} Drag or zoom to frame, tap to save a PNG and exit, or Esc to cancel.</p>
  <h3>Lo-fi & office sounds</h3>
  <div class="mix">${button("mute", audio.muted ? "Unmute" : "Mute")}<input aria-label="Volume" type="range" min="0" max="100" value="${volume}"><output>${volume}%</output></div>
  <h3>Christmas decor</h3>${choices("christmas", ["on", "off"], seasonal.christmas ? "on" : "off")}
@@ -229,6 +235,7 @@ function cozy() {
  <h3>Quality</h3>${choices("quality", qualities, quality)}
  <h3>Time of day</h3>${choices("time", ["auto", "Morning", "Afternoon", "Sunset", "Night"], climate.autoTime ? "auto" : phase())}
  <h3>Weather</h3>${choices("weather", ["auto", ...weathers], climate.autoWeather ? "auto" : climate.weather)}
+ <h3>Through reception</h3>${rooms.map((r, i) => '<p>' + r.name + ' · ' + (i < roomCount ? 'Open' : r.at + ' decisions') + '</p>').join("")}
  <h3>CEO suite</h3>${button("decor", "Decorate office", true)} <footer><small>${progress.status}</small>${confirming ? button("resetYes", "Confirm reset?", true) + button("cancel", "Cancel") : button("reset", "Reset progress")}</footer>`;
 }
 overlay.oninput = (e) => {
@@ -236,8 +243,26 @@ overlay.oninput = (e) => {
   setVolume(e.target.value / 100);
   overlay.querySelector("output").textContent = e.target.value + "%";
 };
+let recap;
+function recapCard() {
+  const { start, end, count, decisions, goals, unlocks } = recap;
+  function delta(key) {
+    const n = end[key] - start[key];
+    if (n === 0) return "no change";
+    return (n > 0 ? "+" : n < 0 ? "−" : "") +
+      (key === "budget" ? money(Math.abs(n)) : Math.abs(n));
+  }
+  return `<h2>Good evening, Adrian</h2>
+    <h3>Decisions · ${count}</h3>${decisions.map(line => "<p>" + line + "</p>").join("")}
+    <h3>Team mood</h3><p>Morale ${start.morale} → ${end.morale} · Focus ${start.focus} → ${end.focus}</p>
+    <h3>Company</h3><p>Budget ${delta("budget")} · Reputation ${delta("reputation")}</p>
+    <h3>Goals done · ${goals.length}</h3><p>${goals.join(" · ") || "None today"}</p>
+    <h3>Unlocks · ${unlocks.length}</h3><p>${unlocks.join(" · ") || "None today"}</p>
+    ${button("close", "Keep relaxing", true)}`;
+}
 function content() {
   switch (page) {
+    case "recap": return recapCard();
     case "inbox":
       return inbox();
     case "decision":
@@ -306,6 +331,7 @@ function content() {
 }
 function render() {
   const titles = {
+    recap: "Day in review",
     decision: "CEO decision",
     signing: "Document signing",
     inbox: "Inbox",
@@ -330,7 +356,8 @@ function render() {
   overlay.firstChild.scrollTop = scroll;
 }
 overlay.onchange = (e) => {
-  if (e.target.name === "names")
+  if (e.target.name === "chill") settings.chill = e.target.checked;
+  else if (e.target.name === "names")
     progress.preferences.showAllNames = e.target.checked;
   else if (e.target.type === "checkbox") join = e.target.checked;
 };
@@ -356,6 +383,11 @@ window.addEventListener("keydown", (e) => {
 });
 let lastHelp = -1;
 export function action(key) {
+  if (key === "photo") {
+    open();
+    photo.enter();
+    return;
+  }
   if (key === "needsHelp") {
     if (page === "person") lastHelp = sim.staff.indexOf(who);
     for (let step = 1; step <= sim.staff.length; step++) {
@@ -498,6 +530,8 @@ export function action(key) {
   open();
 }
 export function refresh() {
+  if (photo.active) return;
+  if (!page && (recap = takeRecap())) return open("recap");
   if (page === "cozy") {
     overlay.querySelector(".clock").textContent = clock();
     overlay.querySelector("footer small").textContent = progress.status;

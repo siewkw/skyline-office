@@ -1,3 +1,4 @@
+import { gentle } from "./cozy";
 export const events = new EventTarget();
 export const score = { morale: 76, focus: 80, reputation: 74, budget: 250000 };
 export const goalRewards = [
@@ -46,6 +47,7 @@ export function preview(effects) {
     mood: "Mood",
   };
   return Object.entries(effects)
+    .map(([k, n]) => [k, gentle(n, k)])
     .filter(([, n]) => n)
     .map(([key, n]) =>
       key === "budget"
@@ -55,10 +57,10 @@ export function preview(effects) {
 }
 export function reward(message, morale = 0, focus = 0, goal, effects = {}) {
   const previous = { ...score };
-  score.morale = clamp(score.morale + morale);
-  score.focus = clamp(score.focus + focus);
-  score.reputation = clamp(score.reputation + (effects.reputation || 0));
-  score.budget = Math.max(0, score.budget + (effects.budget || 0));
+  score.morale = clamp(score.morale + gentle(morale));
+  score.focus = clamp(score.focus + gentle(focus));
+  score.reputation = clamp(score.reputation + gentle(effects.reputation || 0));
+  score.budget = Math.max(0, score.budget + gentle(effects.budget || 0, "budget"));
   function complete(id) {
     if (done.has(id)) return;
     done.add(id);
@@ -97,7 +99,7 @@ export function recordDecision(choice, asker, scenario) {
   decisionCount++;
   if (choice.requiresSign) signedCount++;
   const e = choice.effects;
-  asker.mood = clamp(asker.mood + (e.mood || 0));
+  asker.mood = clamp(asker.mood + gentle(e.mood || 0));
   reward(
     [choice.outcome, ...preview(e)].join(" · "),
     e.morale,

@@ -1,6 +1,6 @@
 // Four grid cells per world unit, with clearance for shoulders
 const W = 137,
-  N = W * 109,
+  N = W * 137,
   blocked = new Uint8Array(N);
 const X = (i) => (i % W) / 4 - 17,
   Z = (i) => ((i / W) | 0) / 4 - 16;
@@ -17,10 +17,18 @@ export function obstacle(x, z, w, d, grid = blocked) {
 for (let i = 0; i < N; i++)
   if (
     Math.abs(X(i)) > 16.5 ||
-    Z(i) > 10.5 ||
+    Z(i) > 17.5 ||
     Z(i) < (X(i) < -5.25 ? -15.5 : -10.5)
   )
     blocked[i] = 1;
+let left = 0, right = 0;
+export function setTerrace(min, max) {
+  left = min;
+  right = max;
+}
+export function onTerrace(x, z) {
+  return x >= left + 0.4 && x <= right - 0.4 && z <= 17.5;
+}
 export function route(p, x, z, sitting = false) {
   const start = Math.round((p.z + 16) * 4) * W + Math.round((p.x + 17) * 4);
   const end = sitting
@@ -28,6 +36,7 @@ export function route(p, x, z, sitting = false) {
     : -1;
   const closed = (i) =>
     blocked[i] ||
+    (Z(i) > 10.5 && !onTerrace(X(i), Z(i))) ||
     furnishings[i] ||
     (seats.has(i) && seats.get(i) !== seats.get(start) && seats.get(i) !== end);
   const prev = new Int32Array(N).fill(-1),

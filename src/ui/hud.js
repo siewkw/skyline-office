@@ -1,3 +1,4 @@
+import { photo } from "../game/cozy";
 import { caps } from "../game/moments";
 import { cat } from "../characters/pet";
 import { audio } from "../audio/soundscape";
@@ -190,6 +191,7 @@ function placeTag(tag, a, height, show) {
 let skip = false,
   countTimer = 0;
 export function hud(dt) {
+  if (photo.active) return;
   sync(dt);
   countTimer -= dt;
   for (const a of people) if (a.ttl > 0) a.ttl -= dt;

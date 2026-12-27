@@ -894,3 +894,10 @@ body:has(.sheet.decision, .sheet.signing) .context [data-action^="view-"] {
     opacity: 0;
   }
 }
+
+body.photo > :not(canvas.world) {
+  display: none !important;
+}
+body.photo canvas.world {
+  cursor: crosshair !important;
+}

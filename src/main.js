@@ -1,3 +1,4 @@
+import { updateDay } from "./game/day";
 import { sample, resetSamples, level } from "./scene/quality";
 import { moments } from "./game/moments";
 import { updateCat } from "./characters/pet";
@@ -40,7 +41,9 @@ let last, start, frames, request;
 function frame(ms) {
   const dt = Math.max(0, Math.min(0.1, (ms - last) / 1000));
   last = ms;
+  const previousHour = climate.hour;
   updateAtmosphere(dt, thunder);
+  updateDay(previousHour);
   if (updateChristmas(ms / 1000) && renderer) renderer.shadowMap.needsUpdate = true;
   life(dt, ms / 1000);
   tick(dt, ms / 1000);
@@ -48,9 +51,10 @@ function frame(ms) {
   updateCat(dt, ms / 1000);
   updateDecor(ms / 1000);
   soundscape(staff, climate.weather);
-  autosave(dt);
+
   draw(selectedPerson());
   hud(dt);
+  autosave(dt);
   frames++;
   const seconds = (ms - start) / 1000;
   if (seconds >= 0.5) {

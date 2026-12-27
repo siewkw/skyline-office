@@ -1,3 +1,5 @@
+import { photo } from "../game/cozy";
+import { onTerrace } from "../characters/path";
 import { cat, petCat } from "../characters/pet";
 import { walkTo, sit } from "../characters/life";
 import { seats, targets } from "../furniture/seats";
@@ -97,7 +99,7 @@ export function walk(e) {
   if (
     !hit ||
     Math.abs(hit.x) > 17 ||
-    hit.z > 11 ||
+    (hit.z > 11 && !onTerrace(hit.x, hit.z)) ||
     hit.z < (hit.x < -5 ? -16 : -11)
   )
     return;
@@ -127,6 +129,8 @@ function hover(hit) {
     ((seat.sofa ? 1.55 : 1.05) * viewport.height) / size + "px",
   );
 }
+const framing = new T.Vector3();
+const centre = new T.Vector3();
 let previousFocus;
 export function draw(focus = player) {
   if (
@@ -142,11 +146,13 @@ export function draw(focus = player) {
     lastSun.copy(sun.position);
   }
   const target = player.path[0];
-  ring.visible = !!target;
+  ring.visible = !photo.active && !!target;
   if (target)
     ring.position.set(target[0], player.seat?.sofa ? 0.86 : 0.05, target[1]);
-  camera.position.copy(focus.p).add(offset);
-  camera.lookAt(focus.p);
+  if (!photo.active) framing.set(0, 0, 0);
+  centre.copy(focus.p).add(framing);
+  camera.position.copy(centre).add(offset);
+  camera.lookAt(centre);
   renderer.render(scene, camera);
 }
 function pick(e) {
@@ -176,6 +182,13 @@ function pick(e) {
     return object.object.userData;
   if (person) return { person };
 }
+let cancelGesture;
+window.addEventListener("keydown", (e) => {
+  if (photo.active && e.key === "Escape") {
+    cancelGesture?.();
+    photo.exit();
+  }
+});
 export function controls(open) {
   onOpen = open;
   if (!canvas) return;
@@ -206,7 +219,7 @@ export function controls(open) {
     cancel();
     if (pointers.size === 1) {
       first = e;
-      if (e.pointerType === "touch")
+      if (!photo.active && e.pointerType === "touch")
         hold = setTimeout(() => {
           if (!document.querySelector(".shade:not([hidden])")) walk(e);
           cancel();
@@ -215,12 +228,20 @@ export function controls(open) {
   };
   canvas.onpointermove = (e) => {
     if (!pointers.has(e.pointerId)) {
-      if (e.pointerType === "mouse") {
+      if (!photo.active && e.pointerType === "mouse") {
         const hit = pick(e);
         hover(hit);
         canvas.style.cursor = hit ? "pointer" : "";
       }
       return;
+    }
+    const previous = pointers.get(e.pointerId);
+    if (photo.active && pointers.size === 1) {
+      const scale = size / viewport.height;
+      const shift = new T.Vector3(previous.clientX - e.clientX, e.clientY - previous.clientY, 0);
+      // Translate in camera space, then constrain the shot to the office.
+      framing.add(shift.multiplyScalar(scale).applyQuaternion(camera.quaternion));
+      framing.clampLength(0, 36);
     }
     pointers.set(e.pointerId, e);
     if (
@@ -246,9 +267,17 @@ export function controls(open) {
       first &&
       pointers.has(e.pointerId) &&
       !document.querySelector(".shade:not([hidden])")
-    )
-      interact(e);
+    ) {
+      if (photo.active) photo.capture(renderCanvas);
+      else interact(e);
+    }
     pointers.delete(e.pointerId);
     cancel();
   };
+  cancelGesture = cancel;
+}
+
+function renderCanvas() {
+  draw();
+  return canvas;
 }

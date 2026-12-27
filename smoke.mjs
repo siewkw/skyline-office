@@ -627,6 +627,7 @@ try {
   };
   globalThis.document = {
     body: {
+      classList: new Set(),
       append(node) {
         assert.equal(node, overlay);
       },
@@ -736,13 +737,110 @@ try {
     assert.equal(player.state, "sit");
     assert.equal(player.path.length, 0);
     sim.cancelChat();
+    const wing = await server.ssrLoadModule("/src/furniture/rooms.js");
+    const daily = await server.ssrLoadModule("/src/game/day.js");
+    const { cozy, photo } = await server.ssrLoadModule("/src/game/cozy.js");
+    progress.reset(storage);
+    assert.equal(wing.roomCount, 0);
+    assert(route({ x: 0, z: 10 }, 0, 15)[0][1] <= 10.5);
+    for (let i = 1; i <= 10; i++) {
+      const r = d.enqueue(rootScenarios[i]);
+      assert(d.resolveDecision(r, r.scenario.choices[0], true));
+      assert.equal(wing.roomCount, wing.rooms.filter(room => room.at <= i).length);
+    }
+    assert.equal(rewards.notices.filter(s => s.startsWith("Unlocked by")).length, 4);
+    for (const { seat, mesh } of wing.rooms) {
+      assert(mesh.visible && mesh.isInstancedMesh && !mesh.castShadow);
+      assert.deepEqual(route({ x: 0, z: 0 }, seat.x, seat.approach)[0],
+        [seat.x, seat.approach]);
+      assert.deepEqual(route({ x: seat.x, z: seat.approach }, 0, 10)[0], [0, 10]);
+    }
+    const { finishWalk } = await server.ssrLoadModule("/src/characters/people.js");
+    sim.sit(wing.rooms[3].seat);
+    finishWalk(player);
+    assert.equal(player.state, "sit");
+    assert.equal(player.p.z, 14.25);
+    cozy.chill = true;
+    Object.assign(score, initial.score);
+    rewards.reward("Loss", -10, -6, null, { reputation: -8, budget: -20000 });
+    assert.deepEqual(score, { morale: 74, focus: 78, reputation: 72, budget: 247000 });
+    const waiting = d.enqueue(rootScenarios[0]);
+    d.decisions(300);
+    assert(queue.includes(waiting));
+    sky.setTimeOfDay("Night");
+    daily.updateDay(18);
+    progress.save(storage);
+    const nightly = storage[progress.key];
+    progress.reset(storage);
+    assert(!cozy.chill && !seats.some(s => s.room));
+    assert(player.p.z <= 10.5 && !player.seat);
+    storage[progress.key] = nightly;
+    assert(progress.restore(storage));
+    assert(cozy.chill && wing.roomCount === 4);
+    panels.open("help");
+    panels.refresh();
+    modal("help");
+    click("close");
+    const classes = document.body.classList;
+    classes.remove = classes.delete;
+    panels.action("cozy");
+    click("photo");
+    assert(photo.active && classes.has("photo"));
+    panels.refresh();
+    modal();
+    photo.exit();
+    assert(!photo.active && !classes.has("photo"));
+    photo.enter();
+    const createElement = document.createElement;
+    const link = { click() { this.clicked = true; } };
+    document.createElement = tag => {
+      assert.equal(tag, "a");
+      return link;
+    };
+    photo.capture(() => ({
+      toDataURL(type) {
+        assert(photo.active);
+        assert.equal(type, "image/png");
+        return "data:image/png;base64,test";
+      },
+    }));
+    document.createElement = createElement;
+    assert(link.clicked && link.download.endsWith(".png"));
+    assert(!photo.active && !classes.has("photo"));
+    panels.refresh();
+    modal("recap");
+    assert.match(overlay.innerHTML, /Decisions · 10/);
+    assert.match(overlay.innerHTML, /Rooftop garden/);
+    click("close");
+    progress.save(storage);
+    assert(progress.restore(storage));
+    daily.updateDay(22);
+    assert(!daily.takeRecap());
+    sky.setTimeOfDay("Morning");
+    daily.updateDay(22);
+    sky.setTimeOfDay("Night");
+    daily.updateDay(9);
+    assert(!daily.takeRecap());
+    sky.setAutoCycle(true);
+    sky.climate.hour = 6;
+    daily.updateDay(5.99);
+    sky.climate.hour = 20;
+    daily.updateDay(19.99);
+    assert(daily.takeRecap());
+    assert(!daily.takeRecap());
+    console.log("Batch 3 room paths, recap, Chill, photo and persistence passed");
+
     const oldSave = { ...initial, done: [0, 1, 2, 3, 4, 5, 6, 7] };
+    delete oldSave.chill;
+    delete oldSave.day;
+    delete oldSave.roomCount;
     delete oldSave.showAllNames;
     delete oldSave.bonusGranted;
     delete oldSave.pending;
     storage[progress.key] = JSON.stringify(oldSave);
     assert(progress.restore(storage));
     assert(!progress.preferences.showAllNames);
+    assert(!cozy.chill && !wing.roomCount);
     rewards.reward("Client win", 0, 0, null, { reputation: 4 });
     assert(rewards.bonusGranted);
     assert.equal(score.reputation, 81);

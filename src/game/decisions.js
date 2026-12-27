@@ -1,8 +1,9 @@
+import { cozy } from "./cozy";
 import { rootScenarios, scenarioById } from "../scenarios";
 import { team, player } from "../characters/people";
 import * as sim from "../characters/life";
 import { seats } from "../furniture/seats";
-import { recordDecision, reward } from "./rewards";
+import { events, recordDecision, reward } from "./rewards";
 
 export const queue = [];
 const deck = [],
@@ -221,6 +222,8 @@ export function resolveDecision(r, choice, signed = false) {
   if (active === r) active = null;
   if (r.asker.state === "walk" && invited) r.returnPath = r.asker.path;
   recordDecision(choice, r.asker, r.scenario.id);
+  const detail = { id: r.scenario.id, index: r.scenario.choices.indexOf(choice) };
+  events.dispatchEvent(Object.assign(new Event("decision"), { detail }));
   if (choice.followUp)
     scheduled.push({
       scenario: scenarioById(choice.followUp.id),
@@ -239,8 +242,8 @@ export function decisions(dt) {
   crisisTime = Math.max(0, crisisTime - dt);
   for (const r of [...queue]) {
     if (active === r) continue;
-    r.age += dt;
-    if (r.age >= (fast ? 60 : 240)) {
+    if (!cozy.chill) r.age += dt;
+    if (!cozy.chill && r.age >= (fast ? 60 : 240)) {
       leave(r);
       queue.splice(queue.indexOf(r), 1);
       reward("Request expired · " + r.scenario.title, -3, 0, null, {
@@ -252,13 +255,13 @@ export function decisions(dt) {
     } else invite(r);
   }
   for (const item of [...scheduled]) {
-    item.remaining -= dt;
+    item.remaining -= dt * (cozy.chill ? 0.5 : 1);
     if (item.remaining <= 0 && queue.length < 3) {
       enqueue(item.scenario);
       scheduled.splice(scheduled.indexOf(item), 1);
     }
   }
-  next -= dt;
+  next -= dt * (cozy.chill ? 0.5 : 1);
   if (next <= 0 && queue.length < 3) {
     enqueue(draw());
     next = fast ? 8 + Math.random() * 4 : 60 + Math.random() * 60;

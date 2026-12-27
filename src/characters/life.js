@@ -1,3 +1,4 @@
+import { cozy } from "../game/cozy";
 import { schedule, tasks, updateAssignments } from "../game/assignments";
 export { tasks };
 import { climate } from "../scene/atmosphere";
@@ -54,7 +55,7 @@ export let meeting = null,
   delivery = null,
   party = null;
 function visits(dt) {
-  if ((guestTimer -= dt) <= 0 && guests.length < 4) {
+  if ((guestTimer -= dt * (cozy.chill ? 0.5 : 1)) <= 0 && guests.length < 4) {
     const vip = ++count % 3 === 0;
     const g = person(
       vip
@@ -290,7 +291,7 @@ export function life(dt, t) {
       a.go(-2 + Math.random() * 2, -8.75, "coffee", 6, pi);
     else if (Math.random() < 0.5) {
       const available = seats.filter(
-        (s) => s.sofa && s.z === 0 && !people.some((other) => other.seat === s),
+        (s) => s.sofa && (s.z === 0 || s.room) && !people.some((other) => other.seat === s),
       );
       const seat = available[Math.floor(Math.random() * available.length)];
       if (!seat) {
@@ -372,6 +373,18 @@ export function walkTo(x, z) {
   if (meeting) meeting.joined = false;
   player.go(x, z);
 }
+// Reset can remove the entire terrace while someone is there or en route.
+export function clearTerrace() {
+  for (const a of [player, ...staff]) {
+    if (a.p.z <= 10.5 && !a.path.some(([, z]) => z > 10.5)) continue;
+    const returning = a.path[0]?.[1] <= 10.5;
+    a.seat = a.exit = null;
+    if (a.p.z > 10.5) a.p.set(0, 0, 10);
+    if (returning) a.go(...a.path[0], a.next, a.wait, a.angle);
+    else if (a === player) walkTo(0, 10);
+    else resume(a);
+  }
+}
 export function stand() {
   const s = player.seat;
   if (s?.sofa) walkTo(s.x, s.approach);
@@ -379,6 +392,10 @@ export function stand() {
   else walkTo(player.p.x, player.p.z);
 }
 export function sit(s) {
+  if (s.room) {
+    const occupant = staff.find((a) => a.seat === s);
+    if (occupant) resume(occupant);
+  }
   if (meeting) meeting.joined = false;
   player.go(s.x, s.approach, "sit", Infinity, s.angle);
   player.seat = s;

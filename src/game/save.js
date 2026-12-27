@@ -1,3 +1,7 @@
+import { clearTerrace } from "../characters/life";
+import { day, restoreDay } from "./day";
+import { cozy } from "./cozy";
+import { roomCount, restoreRooms } from "../furniture/rooms";
 import { pending, tasks } from "./assignments";
 import { seasonal } from "../scene/seasonal";
 import { quality, setQuality } from "../scene/quality";
@@ -21,6 +25,9 @@ export const key = "skyline-office-save-v1";
 export let status = "Saving…";
 export function serialize() {
   return {
+    day: structuredClone(day),
+    roomCount,
+    chill: cozy.chill,
     score: { ...score },
     decor: serializeDecor(),
     done: [...done],
@@ -87,6 +94,9 @@ function apply(d) {
   setQuality(d.quality);
   seasonal.christmas = d.christmas !== false;
   seasonal.snow = d.snow !== false;
+  cozy.chill = d.chill === true;
+  restoreRooms(d.roomCount);
+  restoreDay(d.day);
   syncClimate();
   mute(true);
   setVolume(d.volume);
@@ -105,6 +115,10 @@ export function restore(storage) {
 function fingerprint() {
   return [
     revision,
+    roomCount,
+    cozy.chill,
+    day.ended,
+    !!day.pending,
     decisionCount,
     done.size,
     bonusGranted,
@@ -136,6 +150,7 @@ export function autosave(dt) {
   if (elapsed >= 5 || last !== fingerprint()) save();
 }
 export function reset(storage) {
+  clearTerrace();
   resetRequests();
   apply(defaults);
   elapsed = 0;
