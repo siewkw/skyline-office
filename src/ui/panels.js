@@ -1,5 +1,6 @@
 import { seasonal } from "../scene/seasonal";
 import { quality, choices as qualities, setQuality } from "../scene/quality";
+import { catalog, decorState, setDecor } from "../game/decor";
 import {
   climate,
   phase,
@@ -228,7 +229,7 @@ function cozy() {
  <h3>Quality</h3>${choices("quality", qualities, quality)}
  <h3>Time of day</h3>${choices("time", ["auto", "Morning", "Afternoon", "Sunset", "Night"], climate.autoTime ? "auto" : phase())}
  <h3>Weather</h3>${choices("weather", ["auto", ...weathers], climate.autoWeather ? "auto" : climate.weather)}
- <footer><small>${progress.status}</small>${confirming ? button("resetYes", "Confirm reset?", true) + button("cancel", "Cancel") : button("reset", "Reset progress")}</footer>`;
+ <h3>CEO suite</h3>${button("decor", "Decorate office", true)} <footer><small>${progress.status}</small>${confirming ? button("resetYes", "Confirm reset?", true) + button("cancel", "Cancel") : button("reset", "Reset progress")}</footer>`;
 }
 overlay.oninput = (e) => {
   if (e.target.type !== "range") return;
@@ -243,10 +244,24 @@ function content() {
       return card();
     case "signing":
       return paper();
+    case "decor":
+      return (
+        catalog
+          .map(([id, name, rule, , ...styles]) => {
+            const { enabled, variant, unlocked } = decorState[id];
+            return (
+              `<h3>${name}</h3>` +
+              (unlocked
+                ? `<div class="options">${button("style-" + id + "-toggle", enabled ? "On" : "Off", enabled)}${styles.map((label, i) => button("style-" + id + "-" + i, label, i === variant)).join("")}</div>`
+                : `<small>Locked · Unlock: ${rule}</small>`)
+            );
+          })
+          .join("") + button("cozy", "Back to Cozy & Audio")
+      );
     case "cozy":
       return cozy();
     case "help":
-      return `<p>You’re Adrian, CEO of Floor 38. Tap or click the floor to walk, a seat to sit, or a person to open their menu. Either mouse button works. On touch, hold to walk even over a person or seat. Pinch or scroll to zoom.</p><p>Choose Stand or a new destination to get up. Find your suite at the back left, the pantry in the middle and the glass meeting room on the right.</p><p>Counts cover 14 staff. Approve red-dot drafts before colleagues finish independently. Tap a dashboard for the roster. Meet VIPs at reception and check Goals for today’s list.</p><p>Ivy announces CEO requests. Inbox holds three. Meet at your desk or open the gold pill. Later buys time, but requests expire after four minutes. Draw or hold to sign documents, then confirm. Watch Budget and Reputation in Overview.</p><p>Open Cozy to set time of day, weather and lo-fi volume. Progress autosaves in this browser. Most staff return at 7 am.</p>`;
+      return `<p>You’re Adrian, CEO of Floor 38. Tap or click the floor to walk, a seat to sit, or a person to open their menu. Either mouse button works. On touch, hold to walk even over a person or seat. Pinch or scroll to zoom.</p><p>Choose Stand or a new destination to get up. Find your suite at the back left, the pantry in the middle and the glass meeting room on the right.</p><p>Counts cover 14 staff. Approve red-dot drafts before colleagues finish independently. Tap a dashboard for the roster. Meet VIPs at reception and check Goals for today’s list.</p><p>Ivy announces CEO requests. Inbox holds three. Meet at your desk or open the gold pill. Later buys time, but requests expire after four minutes. Draw or hold to sign documents, then confirm. Watch Budget and Reputation in Overview.</p><p>Open Cozy to decorate your office, set time of day, weather and lo-fi volume. Tap Mochi for a morale boost. Progress autosaves in this browser. Most staff return at 7 am.</p>`;
     case "goals":
       return (
         `<p>★ 9/9 ${bonusGranted ? "bonus earned" : "bonus"} · +5 Morale · +3 Rep</p>` +
@@ -302,6 +317,7 @@ function render() {
     chat: "Office Chat",
     call: "Call to office",
     announce: "All-hands",
+    decor: "Decorate office",
     cozy: "Cozy & Audio",
     help: "Office guide",
   };
@@ -365,7 +381,13 @@ export function action(key) {
     return;
   }
   const [cmd, index] = key.split("-");
-  if (key === "cozy") return open(key);
+  if (key === "cozy" || key === "decor") return open(key);
+  if (key.startsWith("style-")) {
+    const [, id, value] = key.split("-");
+    if (value === "toggle") setDecor(id, !decorState[id].enabled);
+    else setDecor(id, true, +value);
+    return render();
+  }
   if (key === "mute") {
     mute(!audio.muted);
     if (page === "cozy") render();

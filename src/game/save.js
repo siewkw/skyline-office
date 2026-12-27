@@ -1,6 +1,7 @@
 import { pending, tasks } from "./assignments";
 import { seasonal } from "../scene/seasonal";
 import { quality, setQuality } from "../scene/quality";
+import { serializeDecor, restoreDecor, revision } from "./decor";
 import {
   score,
   done,
@@ -21,6 +22,7 @@ export let status = "Saving…";
 export function serialize() {
   return {
     score: { ...score },
+    decor: serializeDecor(),
     done: [...done],
     bonusGranted,
     ...preferences,
@@ -79,6 +81,7 @@ function apply(d) {
       )
         pending.push({ ...job });
     }
+  restoreDecor(d.decor);
   restoreDeck(d.used);
   for (const k of Object.keys(climate)) climate[k] = d.atmosphere[k];
   setQuality(d.quality);
@@ -101,6 +104,7 @@ export function restore(storage) {
 }
 function fingerprint() {
   return [
+    revision,
     decisionCount,
     done.size,
     bonusGranted,

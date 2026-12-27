@@ -220,7 +220,7 @@ export function resolveDecision(r, choice, signed = false) {
   queue.splice(queue.indexOf(r), 1);
   if (active === r) active = null;
   if (r.asker.state === "walk" && invited) r.returnPath = r.asker.path;
-  recordDecision(choice, r.asker);
+  recordDecision(choice, r.asker, r.scenario.id);
   if (choice.followUp)
     scheduled.push({
       scenario: scenarioById(choice.followUp.id),

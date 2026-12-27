@@ -16,7 +16,7 @@ import { done, reward } from "../game/rewards";
 const pi = Math.PI;
 export const secretary = person("Ivy · Secretary", -3, 0, 0xab4775);
 export const host = person("Mei · Reception", 0, 5.9, blue);
-const cleaners = [
+export const cleaners = [
   person("Sam · Cleaning", -5, 6, blue),
   person("Ray · Cleaning", 14, 7, blue),
 ];
@@ -272,6 +272,10 @@ export function life(dt, t) {
     if (!free(a) || a.state === "walk" || a.wait > 0) continue;
     a.task = null;
     if (cleaners.includes(a)) {
+      if (a.state === "water") {
+        resume(a);
+        continue;
+      }
       const x = a === cleaners[0] ? -5.25 : 14;
       if (Math.random() < 0.32) a.go(x, 5.75, "empty", 3, pi);
       else a.go(Math.random() * 30 - 15, Math.random() * 18 - 9, "mop", 4);
@@ -313,6 +317,7 @@ export function activity(a) {
     [
       "work",
       "mop",
+      "water",
       "empty",
       "papers",
       "meeting",
@@ -330,6 +335,7 @@ export function activity(a) {
 export function free(a) {
   return (
     !offDuty(a) &&
+    (a.state === "walk" ? a.next : a.state) !== "birthday" &&
     !visiting(a) &&
     !meeting?.group.includes(a) &&
     !pair?.members.includes(a) &&

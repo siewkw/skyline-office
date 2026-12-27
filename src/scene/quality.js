@@ -25,3 +25,8 @@ export function sample(fps, seconds) {
   else return;
   resetSamples();
 }
+
+// Use the smallest particle budget on phones in either orientation.
+export function particleLevel(width = globalThis.innerWidth, height = globalThis.innerHeight) {
+  return width < 700 || (width < 1000 && height < 500) ? "low" : level;
+}

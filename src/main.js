@@ -1,4 +1,7 @@
 import { sample, resetSamples, level } from "./scene/quality";
+import { moments } from "./game/moments";
+import { updateCat } from "./characters/pet";
+import { updateDecor } from "./furniture/decor";
 import { restore, autosave, save } from "./game/save";
 import { updateAtmosphere, climate } from "./scene/atmosphere";
 import { soundscape, thunder, mute } from "./audio/soundscape";
@@ -41,6 +44,9 @@ function frame(ms) {
   if (updateChristmas(ms / 1000) && renderer) renderer.shadowMap.needsUpdate = true;
   life(dt, ms / 1000);
   tick(dt, ms / 1000);
+  moments(dt, ms / 1000);
+  updateCat(dt, ms / 1000);
+  updateDecor(ms / 1000);
   soundscape(staff, climate.weather);
   autosave(dt);
   draw(selectedPerson());

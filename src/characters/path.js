@@ -4,10 +4,15 @@ const W = 137,
   blocked = new Uint8Array(N);
 const X = (i) => (i % W) / 4 - 17,
   Z = (i) => ((i / W) | 0) / 4 - 16;
-export function obstacle(x, z, w, d) {
+const furnishings = new Uint8Array(N);
+export function updateFurnishings(rectangles) {
+  furnishings.fill(0);
+  for (const rect of rectangles) obstacle(...rect, furnishings);
+}
+export function obstacle(x, z, w, d, grid = blocked) {
   for (let i = 0; i < N; i++)
     if (Math.abs(X(i) - x) < w / 2 + 0.32 && Math.abs(Z(i) - z) < d / 2 + 0.32)
-      blocked[i] = 1;
+      grid[i] = 1;
 }
 for (let i = 0; i < N; i++)
   if (
@@ -23,6 +28,7 @@ export function route(p, x, z, sitting = false) {
     : -1;
   const closed = (i) =>
     blocked[i] ||
+    furnishings[i] ||
     (seats.has(i) && seats.get(i) !== seats.get(start) && seats.get(i) !== end);
   const prev = new Int32Array(N).fill(-1),
     queue = [start];

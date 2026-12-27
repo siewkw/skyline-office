@@ -7,11 +7,23 @@ import { people } from "./people";
 // instances are visible to the camera. Props can swap geometry, so leave
 // those on the regular render path.
 const batches = [];
+// Extra models share instances without joining the staff or picking lists.
+const extras = [];
+export function batchModel(model) {
+  extras.push({ model });
+}
 const parts = new WeakMap();
 function collect(actor) {
   const list = [];
   actor.model.traverse((mesh) => {
-    if (!mesh.isMesh || mesh === actor.prop || mesh.parent === actor.prop)
+    if (
+      !mesh.isMesh ||
+      mesh === actor.prop ||
+      mesh.parent === actor.prop ||
+      !mesh.material.isMeshStandardMaterial ||
+      mesh.material.transparent ||
+      mesh.material.emissive.getHex() !== 0
+    )
       return;
     mesh.layers.set(1);
     let group = batches.find(
@@ -64,14 +76,15 @@ export function updateBatches() {
     g.moved = false;
     g.recolored = false;
   }
-  for (const actor of people) {
+  for (let i = 0; i < people.length + extras.length; i++) {
+    const actor = i < people.length ? people[i] : extras[i - people.length];
     if (!actor.model.visible) continue;
     actor.model.updateMatrixWorld();
     for (const { mesh, group } of parts.get(actor) ?? collect(actor)) {
       if (mesh.userData.santa) {
         mesh.visible = seasonal.christmas;
-        if (!mesh.visible) continue;
       }
+      if (!mesh.visible || !mesh.parent.visible) continue;
       if (
         !group.batch ||
         group.batch.count === group.batch.instanceMatrix.count

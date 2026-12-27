@@ -322,6 +322,7 @@ body {
   display: none;
 }
 .tag {
+  z-index: 1;
   font-size: 11px;
   font-weight: 600;
   pointer-events: none;
@@ -858,5 +859,38 @@ body:has(.sheet.decision, .sheet.signing) .context [data-action^="view-"] {
     align-self: end;
     max-height: 46vh;
     margin: 0 0 10px;
+  }
+}
+.decor small {
+  display: block;
+  color: #b8d6ea;
+}
+.decor > button {
+  margin-top: 16px;
+}
+.tag.pet {
+  background: #743e31;
+  color: #fff3de;
+}
+.pet span {
+  bottom: 210%;
+  display: none;
+  position: absolute;
+  left: 5px;
+  color: #ff4071;
+  text-shadow: 0 1px white;
+  font-size: 16px;
+}
+.pet.happy span {
+  display: block;
+  animation: floatHearts 1s ease-out infinite;
+}
+@keyframes floatHearts {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-48px);
+    opacity: 0;
   }
 }

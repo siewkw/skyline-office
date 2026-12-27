@@ -52,3 +52,12 @@ ROUND3: DONE
 - Verified npm test and npm run build. The 750-second simulation covers meetings of 3–6 with the day cycle running. Checked Chrome header geometry at 1280×800 and 390×844, reset controls and touch-mode save restoration.
 
 ROUND4_BATCH1: DONE
+
+## Round 4 Batch 2
+
+- Added six milestone unlocks with two styles each. Open Cozy & Audio → Decorate office to manage them. Autosave preserves earned items and choices, loads older saves and clears decor on reset. Use ?unlock for a temporary decor preview.
+- Mochi follows floor routes, naps on a lounge cushion and rewards pets with one Morale every 20 seconds. The cat stays outside the staff counters.
+- Added pooled coffee steam, stretching, plant watering, pantry birthdays and big-deal celebrations. Use ?fast to accelerate birthdays. Phone limits are six steam puffs, 40 confetti pieces and three hearts.
+- Passed npm test and npm run build. Checked Chromium at 390×844 and 1280×800 for cat interaction, header separation, button heights and horizontal overflow. Physical phone frame rates remain unmeasured.
+
+ROUND4_BATCH2: DONE

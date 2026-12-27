@@ -3,7 +3,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { scene, rooftops, windowsMat } from "./world";
 import { seasonal } from "./seasonal";
-import { level } from "./quality";
+import { particleLevel } from "./quality";
 
 const decor = new T.Group();
 scene.add(decor);
@@ -267,13 +267,7 @@ export function updateChristmas(seconds) {
     shadowsChanged ||= batch.castShadow;
   }
   snow.visible = seasonal.snow;
-  flakes.setDrawRange(
-    0,
-    level === "low" || globalThis.innerWidth < 700
-      ? 48
-      : level === "medium"
-        ? 160
-        : 360,
-  );
+  const level = particleLevel();
+  flakes.setDrawRange(0, level === "low" ? 48 : level === "medium" ? 160 : 360);
   return shadowsChanged;
 }

@@ -1,3 +1,5 @@
+import { caps } from "../game/moments";
+import { cat } from "../characters/pet";
 import { audio } from "../audio/soundscape";
 import { phase, climate } from "../scene/atmosphere";
 import { queue, requestStatus, crisisTime } from "../game/decisions";
@@ -156,6 +158,35 @@ const colors = counters.map((node) =>
 const tags = new Map();
 const totals = labels.map(() => 0);
 const v = player.p.clone();
+const petTag = document.createElement("div");
+petTag.hidden = true;
+petTag.className = "tag pet";
+petTag.innerHTML = "Mochi<span></span>";
+document.body.append(petTag);
+function placeTag(tag, a, height, show) {
+  if (!show) {
+    if (!tag.hidden) tag.hidden = true;
+    return false;
+  }
+  v.copy(a.p);
+  v.y += height;
+  v.project(camera);
+  const hidden =
+    !a.model.visible ||
+    Math.abs(v.x) > 1 ||
+    Math.abs(v.y) > 1 ||
+    Math.abs(v.z) > 1;
+  if (tag.hidden !== hidden) tag.hidden = hidden;
+  if (hidden) return false;
+  const x = ((v.x + 1) * viewport.width) / 2,
+    y = ((1 - v.y) * viewport.height) / 2;
+  if (tag.x !== x || tag.y !== y) {
+    tag.x = x;
+    tag.y = y;
+    tag.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`;
+  }
+  return true;
+}
 let skip = false,
   countTimer = 0;
 export function hud(dt) {
@@ -172,6 +203,21 @@ export function hud(dt) {
     counters.forEach((node, i) => {
       if (node.value !== String(totals[i])) node.value = totals[i];
     });
+  }
+  // A tap selects Mochi for the two-second purr and hearts.
+  const showPet = preferences.showAllNames || hovered === cat || cat.happy > 0;
+  if (placeTag(petTag, cat, 1.13, showPet)) {
+    const line = cat.happy ? "Purr…" : cat.state === "nap" ? "z z z" : undefined;
+    if (petTag.dataset.line !== line) {
+      if (line) petTag.dataset.line = line;
+      else delete petTag.dataset.line;
+      petTag.classList.toggle("happy", !!cat.happy);
+    }
+    if (cat.happy) {
+      const hearts = "♥ ".repeat(caps(viewport.width).hearts).trim();
+      if (petTag.firstElementChild.textContent !== hearts)
+        petTag.firstElementChild.textContent = hearts;
+    }
   }
   updateScreens(totals, colors, staff, people.length - staff.length - 1);
   const current = crisisTime > 0 ? "Handling crisis" : status;
@@ -191,30 +237,15 @@ export function hud(dt) {
       tags.set(a, tag);
     }
     const tag = tags.get(a);
-    v.copy(a.p);
-    v.y += 2.12;
-    v.project(camera);
-    const hidden =
-      (!preferences.showAllNames &&
-        a !== player &&
-        a !== hovered &&
-        a !== selectedPerson() &&
-        !guests.includes(a) &&
-        activity(a) !== "Needs help" &&
-        !(a.ttl > 0)) ||
-      !a.model.visible ||
-      Math.abs(v.x) > 1 ||
-      Math.abs(v.y) > 1 ||
-      Math.abs(v.z) > 1;
-    if (tag.hidden !== hidden) tag.hidden = hidden;
-    if (hidden) continue;
-    const x = ((v.x + 1) * viewport.width) / 2,
-      y = ((1 - v.y) * viewport.height) / 2;
-    if (tag.x !== x || tag.y !== y) {
-      tag.x = x;
-      tag.y = y;
-      tag.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`;
-    }
+    const show =
+      preferences.showAllNames ||
+      a === player ||
+      a === hovered ||
+      a === selectedPerson() ||
+      guests.includes(a) ||
+      activity(a) === "Needs help" ||
+      a.ttl > 0;
+    if (!placeTag(tag, a, 2.12, show)) continue;
     const label = activity(a);
     if (a.seat) {
       if (tag.dataset.seatId !== a.seat.id) tag.dataset.seatId = a.seat.id;

@@ -89,7 +89,10 @@ export function tick(dt, t) {
       if (a !== player || a.seat) a.model.rotation.y = a.angle;
     } else a.wait -= dt;
 
-    const seated = seatedStates.includes(a.state);
+    const stretching = a.state === "work" && a.stretch > 0;
+    if (stretching) a.stretch -= dt;
+    else a.stretch = 0;
+    const seated = !stretching && seatedStates.includes(a.state);
     // The underside of the seated legs is about 0.32 above the model origin.
     a.p.y = seated ? (a.seat?.height ?? 0.575) - 0.32 : 0;
     const coffee = (a.cup -= dt) > 0 || a.state === "coffee";
@@ -114,6 +117,9 @@ export function tick(dt, t) {
       arm.rotation.z = left ? -0.55 : 0.55;
       arm.rotation.x = -2.5 + 0.35 * Math.sin(t * 10);
     }
+    if (stretching)
+      for (const arm of a.arms) arm.rotation.x = -2.82 + 0.18 * Math.sin(t * 4);
+    if (a.state === "water") a.arms[1].rotation.x = -1.2;
     if (coffee || a.state === "papers") a.arms[1].rotation.x = -1.38;
     if (a.turn > 0) {
       a.turn -= dt;

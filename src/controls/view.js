@@ -1,3 +1,4 @@
+import { cat, petCat } from "../characters/pet";
 import { walkTo, sit } from "../characters/life";
 import { seats, targets } from "../furniture/seats";
 import { people } from "../characters/people";
@@ -111,8 +112,10 @@ tip.textContent = "Sit";
 tip.hidden = true;
 document.body.append(tip);
 const cushion = player.p.clone();
+const petHoverPosition = cat.p.clone();
 function hover(hit) {
-  hovered = hit?.person;
+  hovered = hit?.person ?? hit?.cat;
+  if (hit?.cat) petHoverPosition.copy(cat.p);
   const seat = hit?.seatId && seats.find((s) => s.id === hit.seatId);
   tip.hidden = !seat;
   if (!seat) return;
@@ -128,6 +131,7 @@ let previousFocus;
 export function draw(focus = player) {
   if (
     focus !== previousFocus ||
+    (hovered === cat && petHoverPosition.distanceToSquared(cat.p) > 0.16) ||
     (player.path.length && (hovered || !tip.hidden))
   )
     hover();
@@ -154,6 +158,13 @@ function pick(e) {
     });
   const body = r.intersectObjects(meshes, false)[0];
   const object = r.intersectObjects(targets)[0];
+  const fur = r.intersectObject(cat.model)[0];
+  if (
+    fur &&
+    (!body || fur.distance < body.distance) &&
+    (!object || fur.distance < object.distance)
+  )
+    return { cat };
   let root = body?.object;
   while (root && root.parent !== scene) root = root.parent;
   const person = people.find((a) => a.model === root);
@@ -170,6 +181,7 @@ export function controls(open) {
   if (!canvas) return;
   function interact(e) {
     const hit = pick(e);
+    if (hit?.cat) return petCat();
     if (hit?.person) return open("person", hit.person);
     if (hit?.screen) return open("overview");
     if (hit?.seatId) return sit(seats.find((s) => s.id === hit.seatId));

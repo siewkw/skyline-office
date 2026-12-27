@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Matrix4, Vector3 } from "three";
+import { Box3, Matrix4, Vector3 } from "three";
 import { createServer } from "vite";
 const server = await createServer({
   server: { middlewareMode: true, hmr: false, ws: false },
@@ -441,6 +441,132 @@ try {
   sim.life(0.06, 46);
   assert(team.every((a) => a.model.visible && !sim.offDuty(a)));
   console.log("Round 4 passed · lighting, weather, shifts, save and reset");
+  const { checkUnlocks, decorState, setDecor } =
+    await server.ssrLoadModule("/src/game/decor.js");
+  const { updateDecor } = await server.ssrLoadModule("/src/furniture/decor.js");
+  progress.reset(storage);
+  assert(!setDecor("rug", true, 1));
+  score.budget = 254999;
+  score.reputation = 75;
+  checkUnlocks();
+  assert(Object.values(decorState).every((d) => !d.unlocked));
+  score.budget++;
+  score.reputation++;
+  checkUnlocks();
+  assert(decorState.rug.enabled && decorState.lamp.enabled);
+  for (let n = 1; n <= 5; n++) {
+    score.reputation = n === 5 ? 80 : 79;
+    rewards.recordDecision({ effects: {}, outcome: "Test" }, team[0]);
+    for (const [id, min] of [
+      ["plants", 1],
+      ["art", 3],
+      ["tank", 5],
+      ["player", 5],
+    ])
+      assert.equal(decorState[id].enabled, n >= min);
+  }
+  const messages = rewards.notices.filter((m) =>
+    m.startsWith("New decor unlocked"),
+  );
+  assert.equal(messages.length, 6);
+  assert.equal(new Set(messages).size, 6);
+  // Conservative bounds for the suite tree, wreath and rear string lights.
+  const seasonalPieces = [
+    new Box3(new Vector3(-7.1, 0, -11.1), new Vector3(-4.9, 3.5, -8.9)),
+    new Box3(new Vector3(-12, 1.8, -16), new Vector3(-10, 3.6, -15.4)),
+    new Box3(new Vector3(-17, 3.45, -16), new Vector3(-5, 4.1, -15.75)),
+  ];
+  const suite = (id) => world.scene.getObjectByName("suite-" + id);
+  updateDecor(0);
+  for (const id of Object.keys(decorState)) {
+    assert(suite(id).visible);
+    for (const part of suite(id).children) {
+      const bounds = new Box3().setFromObject(part);
+      for (const piece of seasonalPieces) assert(!bounds.intersectsBox(piece), id);
+    }
+  }
+  seasonal.christmas = false;
+  updateDecor(0);
+  const art = new Box3().setFromObject(suite("art"));
+  assert.equal(art.getCenter(new Vector3()).x, -11);
+  seasonal.christmas = true;
+  updateDecor(0);
+  assert(new Box3().setFromObject(suite("art")).max.x < -12);
+  assert(setDecor("rug", false, 1));
+  updateDecor(1);
+  score.budget = 200000;
+  progress.save(storage);
+  setDecor("rug", true, 0);
+  assert(progress.restore(storage));
+  assert.deepEqual(decorState.rug, {
+    enabled: false,
+    unlocked: true,
+    variant: 1,
+  });
+  const oldSave = progress.serialize();
+  delete oldSave.decor;
+  delete oldSave.quality;
+  storage[progress.key] = JSON.stringify(oldSave);
+  assert(progress.restore(storage));
+  assert(decorState.art.enabled && !decorState.rug.unlocked);
+  progress.reset(storage);
+  assert.deepEqual(decorState, initial.decor);
+  updateDecor(0);
+  const { cat, petCat, updateCat } = await server.ssrLoadModule(
+    "/src/characters/pet.js",
+  );
+  const petBaseline = score.morale;
+  petCat();
+  petCat();
+  assert.equal(score.morale, petBaseline + 1);
+  let nap = false;
+  for (let i = 0; i < 420; i++) {
+    updateCat(0.05, i * 0.05);
+    if (cat.state === "nap") nap = true;
+  }
+  assert(nap);
+  petCat();
+  assert.equal(score.morale, petBaseline + 2);
+  const { birthday, cake, caps, moments } = await server.ssrLoadModule(
+    "/src/game/moments.js",
+  );
+  // Hidden watering gear must survive the next frame with zero instances.
+  updateBatches();
+  updateBatches();
+  cat.model.traverse((part) => {
+    if (part.isMesh) assert(part.layers.isEnabled(1));
+  });
+  const minimum = { steam: 2, confetti: 12, drops: 1, hearts: 1 };
+  for (const quality of ["low", "medium", "high"]) {
+    graphics.setQuality(quality);
+    assert.deepEqual(caps(390), minimum);
+    assert.deepEqual(caps(844, 390), minimum);
+    const desktop = caps(1280);
+    if (quality === "low") assert.deepEqual(desktop, minimum);
+    if (quality === "medium")
+      assert.deepEqual(desktop, { steam: 4, confetti: 24, drops: 2, hearts: 2 });
+    if (quality === "high")
+      assert.deepEqual(desktop, { steam: 6, confetti: 40, drops: 3, hearts: 3 });
+  }
+  graphics.setQuality("auto");
+  rewards.recordDecision(
+    { effects: { budget: 10000 }, outcome: "Won" },
+    team[0],
+  );
+  assert(rewards.notices.includes("Big deal closed!"));
+  assert(birthday() && cake.visible);
+  let cheering = false;
+  for (let i = 0; i < 650; i++) {
+    sim.life(0.05, i * 0.05);
+    tick(0.05, i * 0.05);
+    moments(0.05, i * 0.05);
+    if (team.some((a) => a.line === "Happy birthday!")) cheering = true;
+  }
+  assert(cheering && !cake.visible);
+  assert(team.every((a) => a.state !== "birthday"));
+  setTimeOfDay(22);
+  assert(!birthday());
+  console.log("Round 4 Batch 2 passed · decor, Mochi and little moments");
 
   // Read the rendered parts after interior.js batches the desk geometry.
   function deskParts(width, height, depth) {
@@ -555,6 +681,17 @@ try {
     assert(delay >= 60 && delay <= 180);
     assignments.updateAssignments(30);
     panels.open("cozy");
+    score.budget = 255000;
+    checkUnlocks();
+    click("decor");
+    modal("decor");
+    click("style-rug-1");
+    assert.equal(decorState.rug.variant, 1);
+    click("style-rug-toggle");
+    assert(!decorState.rug.enabled);
+    modal("decor");
+    click("cozy");
+    modal("cozy");
     assert.match(overlay.innerHTML, /Show all names/);
     overlay.onchange({ target: { name: "names", checked: true } });
     click("close");

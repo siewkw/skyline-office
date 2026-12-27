@@ -1,3 +1,4 @@
+export const events = new EventTarget();
 export const score = { morale: 76, focus: 80, reputation: 74, budget: 250000 };
 export const goalRewards = [
   "morale",
@@ -77,6 +78,7 @@ export function reward(message, morale = 0, focus = 0, goal, effects = {}) {
   if (score.reputation >= 78) complete(8);
   if (message) notices.push(message);
   grantBonus();
+  events.dispatchEvent(new Event("growth"));
   for (const key in history) {
     const change = score[key] - previous[key];
     if (!change) continue;
@@ -91,7 +93,7 @@ function grantBonus() {
   score.reputation = clamp(score.reputation + 3);
   notices.push("★ All 9 goals complete! +5 Morale · +3 Rep");
 }
-export function recordDecision(choice, asker) {
+export function recordDecision(choice, asker, scenario) {
   decisionCount++;
   if (choice.requiresSign) signedCount++;
   const e = choice.effects;
@@ -103,6 +105,8 @@ export function recordDecision(choice, asker) {
     null,
     e,
   );
+  if (e.budget >= 10000 || (scenario === "partner" && choice.requiresSign))
+    events.dispatchEvent(new Event("deal"));
 }
 export function restoreRewards(data) {
   Object.assign(score, data.score);
