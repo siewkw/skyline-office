@@ -1,4 +1,4 @@
-import { score } from "../game/rewards";
+import { score, money } from "../game/rewards";
 import * as T from "three";
 import { scene } from "../scene/world";
 import { labels } from "../characters/life";
@@ -38,7 +38,13 @@ function panel(x, z, title) {
       ctx.fillText(
         "Morale " + score.morale + "    Focus " + score.focus,
         24,
-        242,
+        226,
+      );
+      ctx.fillText(
+        "Rep " + score.reputation + "    Budget " + money(score.budget, true),
+        24,
+        259,
+        465,
       );
     }
     map.needsUpdate = true;
@@ -52,7 +58,7 @@ export function updateScreens(totals, colors, staff, guests) {
   const tasks = ["work", "meeting", "walk", "coffee"].map(
     (state) => staff.filter((a) => a.state === state).length,
   );
-  const key = [...totals, ...tasks, guests, score.morale, score.focus].join();
+  const key = [...totals, ...tasks, guests, ...Object.values(score)].join();
   if (last === key) return;
   last = key;
   staffPanel(

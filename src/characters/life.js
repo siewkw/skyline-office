@@ -1,3 +1,4 @@
+import { decisions, queue, visiting, interruptVisit } from "../game/decisions";
 import { player, people, person, team } from "./people";
 import { scene, desks, box, blue } from "../scene/world";
 import { ball } from "../furniture/interior";
@@ -5,7 +6,7 @@ import { seats } from "../furniture/seats";
 import { done, reward } from "../game/rewards";
 const pi = Math.PI;
 export const secretary = person("Ivy · Secretary", -3, 0, 0xab4775);
-const host = person("Mei · Reception", 0, 5.9, blue);
+export const host = person("Mei · Reception", 0, 5.9, blue);
 const cleaners = [
   person("Sam · Cleaning", -5, 6, blue),
   person("Ray · Cleaning", 14, 7, blue),
@@ -155,7 +156,7 @@ function meetings(dt) {
       .filter((a) => free(a) && !a.task)
       .sort(() => Math.random() - 0.5)
       .slice(0, 3 + (round % 4));
-    if (group.length < 3) return;
+    if (group.length < 3 + (round % 4)) return;
     round++;
     callMeeting(group, topics[0], false, true);
   }
@@ -214,6 +215,7 @@ export function life(dt, t) {
   actions(dt);
   meetings(dt);
   pairs(dt, t);
+  decisions(dt);
   for (const a of [host, ...cleaners]) {
     if (a.state === "priority" && a.wait <= 0) {
       a.task = null;
@@ -228,7 +230,11 @@ export function life(dt, t) {
       if (Math.random() < 0.32) a.go(x, 5.75, "empty", 3, pi);
       else a.go(Math.random() * 30 - 15, Math.random() * 18 - 9, "mop", 4);
     } else if (a.state !== "work") work(a);
-    else if (a === secretary && Math.random() < 0.7)
+    else if (
+      a === secretary &&
+      !queue.some((r) => r.spot === -11) &&
+      Math.random() < 0.7
+    )
       a.go(-11, -10.5, "papers", 4, pi);
     else if (a === secretary || Math.random() < 0.38)
       a.go(-2 + Math.random() * 2, -8.75, "coffee", 6, pi);
@@ -275,8 +281,9 @@ export function activity(a) {
   return task === "exit" ? "Done" : "Idle";
 }
 
-function free(a) {
+export function free(a) {
   return (
+    !visiting(a) &&
     !meeting?.group.includes(a) &&
     !pair?.members.includes(a) &&
     !party?.members.includes(a) &&
@@ -284,7 +291,7 @@ function free(a) {
     !(delivery && a === secretary)
   );
 }
-function resume(a) {
+export function resume(a) {
   a.task = null;
   if (guests.includes(a)) a.go(0, 10.5, "exit", 0);
   else if (a === host) a.go(0, 5.9, "idle", Infinity);
@@ -292,6 +299,7 @@ function resume(a) {
   else work(a);
 }
 function release(a) {
+  interruptVisit(a);
   if (pair?.members.includes(a)) {
     pair.members.filter((b) => b !== a).forEach(resume);
     pair = null;
@@ -321,6 +329,8 @@ export function sit(s) {
   if (meeting) meeting.joined = false;
   player.go(s.x, s.approach, "sit", Infinity, s.angle);
   player.seat = s;
+  if (s.z === -10)
+    staff.filter((a) => visiting(a)?.spot === s.x).forEach(interruptVisit);
   if (s.sofa) player.path.unshift([s.x, s.z]);
   const owner =
     staff[desks.findIndex(([x, z]) => x === s.x && z === s.z)] ||
@@ -343,6 +353,7 @@ export function callToOffice(a) {
   release(a);
   chat = { person: a, status: activity(a), ready: false };
   sit(seats.find((s) => s.z === -13.5));
+  staff.filter((b) => visiting(b)?.spot === -9.5).forEach(interruptVisit);
   a.go(-9.5, -10, "office", Infinity, pi);
 }
 export function reply(choice) {

@@ -1,6 +1,15 @@
+import {
+  queue,
+  requestStatus,
+  autoRequest,
+  later,
+  comeIn,
+  resolveDecision,
+} from "../game/decisions";
+import { bindSignature } from "./signature";
 import * as sim from "../characters/life";
 import { player, team, people } from "../characters/people";
-import { score, goals, done } from "../game/rewards";
+import { score, money, preview, goals, done } from "../game/rewards";
 const overlay = document.createElement("section");
 overlay.className = "shade";
 overlay.hidden = true;
@@ -112,10 +121,45 @@ function person(a, chat) {
   }
   return head + '<div class="options">' + choices + "</div>";
 }
+let request, signing;
+const chip = (text) => `<small class="chip">${text}</small>`;
+function requester(r) {
+  const a = r.asker,
+    s = r.scenario;
+  return `<div class="requester"><b style="background:hsl(${sim.staff.indexOf(a) * 59} 48% 38%)">${name(a)[0]}</b><div><strong>${name(a)}</strong> · ${role(a)}<br>${chip(s.category)}${s.urgency === "high" ? chip("Urgent") : ""}${s.followUp ? chip("Follow-up") : ""}</div></div>`;
+}
+function inbox() {
+  return (
+    queue
+      .map(
+        (r) =>
+          `<section class="request">${requester(r)}<h3>${r.scenario.title} · <small>${requestStatus(r)}</small></h3><div class="options">${button("now-" + r.id, "Come in now", true)}${r.snooze > 0 ? "" : button("later-" + r.id, "Later")}</div></section>`,
+      )
+      .join("") || "<p>No decisions waiting. Enjoy the skyline!</p>"
+  );
+}
+function card() {
+  const s = request.scenario;
+  return `${requester(request)}${gauge("Mood", request.asker.mood)}<h2>${s.title}</h2><p>${s.summary}</p><p>Budget <strong>${money(score.budget)}</strong> · Rep ${score.reputation}</p>
+ <div class="stack">${s.choices.map((c, i) => button("choose-" + i, c.label + "<br>" + [...preview(c.effects), c.requiresSign ? "Sign" : "", c.followUp ? "Follow-up" : ""].filter(Boolean).map(chip).join(""))).join("")}
+ ${button("later", "Later")}</div>`;
+}
+function paper() {
+  const s = request.scenario;
+  return `<div class="paper"><small>SKYLINE HQ · HQ-38-2026-${String(request.id).padStart(3, "0")}</small><h2>${s.docTitle}</h2>${s.docLines.map((line) => "<p>" + line + "</p>").join("")}<hr>Adrian · CEO <small> / Draw below or hold to sign</small><canvas class="sig-pad" aria-label="Signature pad" width="640" height="216"></canvas></div>
+ <div class="options"><button class="hold">Hold to sign</button><button class="erase">Clear</button></div>
+ <div class="options">${button("back", "Back")}<button class="highlight" data-action="confirm" disabled>Confirm signature</button></div>`;
+}
 function content() {
   switch (page) {
+    case "inbox":
+      return inbox();
+    case "decision":
+      return card();
+    case "signing":
+      return paper();
     case "help":
-      return `<p>You’re Adrian, CEO of Floor 38. Tap or click the floor to walk, a seat to sit, or a person to open their menu. Either mouse button works. On touch, hold to walk even over a person or seat. Pinch or scroll to zoom.</p><p>Choose Stand or a new destination to get up. Find your suite at the back left, the pantry in the middle and the glass meeting room on the right.</p><p>Counts cover 14 staff. Approve red-dot drafts before colleagues finish independently. Tap a dashboard for the roster. Meet VIPs at reception and check Goals for today’s list.</p>`;
+      return `<p>You’re Adrian, CEO of Floor 38. Tap or click the floor to walk, a seat to sit, or a person to open their menu. Either mouse button works. On touch, hold to walk even over a person or seat. Pinch or scroll to zoom.</p><p>Choose Stand or a new destination to get up. Find your suite at the back left, the pantry in the middle and the glass meeting room on the right.</p><p>Counts cover 14 staff. Approve red-dot drafts before colleagues finish independently. Tap a dashboard for the roster. Meet VIPs at reception and check Goals for today’s list.</p><p>Ivy announces CEO requests. Inbox holds three. Meet at your desk or open the gold pill. Later buys time, but requests expire after four minutes. Draw or hold to sign documents, then confirm. Watch Budget and Reputation in Overview.</p>`;
     case "goals":
       return goals
         .map(
@@ -143,7 +187,7 @@ function content() {
       return `<div class="options">${list(presets, "preset")}</div><form><input maxlength="60" aria-label="Custom announcement" placeholder="Write your own…" required><button class="highlight" data-action="send">Send</button></form>`;
     case "overview":
       return (
-        `<p>${sim.meeting?.topic || sim.status} · ${sim.guests.length} visitor${sim.guests.length === 1 ? "" : "s"} ${sim.party ? "· Pantry break" : ""} ${sim.delivery ? "· Coffee run" : ""}</p>${gauge("Morale", score.morale)}${gauge("Focus", score.focus)}<div class="summary">${sim.labels.map((l) => `<span data-status="${l}"><i></i>${l} ${sim.staff.filter((a) => sim.activity(a) === l).length}</span>`).join("")}</div>` +
+        `<p>${sim.meeting?.topic || sim.status} · ${sim.guests.length} visitor${sim.guests.length === 1 ? "" : "s"} ${sim.party ? "· Pantry break" : ""} ${sim.delivery ? "· Coffee run" : ""}</p>${gauge("Morale", score.morale)}${gauge("Focus", score.focus)}${gauge("Reputation", score.reputation)}<label class="meter">Budget <progress max="${Math.max(250000, score.budget)}" value="${score.budget}"></progress> ${money(score.budget)}</label><div class="summary">${sim.labels.map((l) => `<span data-status="${l}"><i></i>${l} ${sim.staff.filter((a) => sim.activity(a) === l).length}</span>`).join("")}</div>` +
         sim.staff
           .map(
             (a, i) =>
@@ -155,6 +199,9 @@ function content() {
 }
 function render() {
   const titles = {
+    decision: "CEO decision",
+    signing: "Document signing",
+    inbox: "Inbox",
     goals: "Daily goals",
     meeting: "Call meeting",
     person: "Colleague",
@@ -165,11 +212,12 @@ function render() {
     announce: "All-hands",
     help: "Office guide",
   };
-  const html = `<article class="sheet ${page}" role="dialog" aria-label="${titles[page]}"><header><strong>${page === "person" && who === player ? "My office" : titles[page]}</strong><button aria-label="Close" data-action="close">×</button></header>${content()}</article>`;
+  const html = `<article class="sheet ${page}" role="dialog" aria-label="${titles[page]}"><header><strong>${page === "person" && who === player ? "My office" : titles[page]}</strong><button aria-label="${page === "decision" ? "Later" : "Close"}" data-action="close">×</button></header>${content()}</article>`;
   if (overlay.source === html) return;
   const scroll = overlay.firstChild?.scrollTop || 0;
   overlay.innerHTML = html;
   overlay.source = html;
+  if (page === "signing") bindSignature(overlay);
   overlay.firstChild.scrollTop = scroll;
 }
 overlay.onchange = (e) => {
@@ -197,6 +245,41 @@ window.addEventListener("keydown", (e) => {
 });
 export function action(key) {
   const [cmd, index] = key.split("-");
+  if (key === "inbox") return open(key);
+  if (cmd === "now" || cmd === "view" || cmd === "later") {
+    const r = index ? queue.find((q) => q.id === Number(index)) : request;
+    if (!r) return open();
+    if (cmd === "later") {
+      later(r);
+      return page === "inbox" ? render() : open();
+    }
+    request = r;
+    if (cmd === "now") {
+      comeIn(r);
+      if (autoRequest() !== r) return open();
+    }
+    return open("decision");
+  }
+  if (page === "decision" && key === "close") return action("later");
+  if (page === "signing" && (key === "back" || key === "close"))
+    return open("decision");
+  if (cmd === "choose") {
+    const choice = request.scenario.choices[index];
+    if (choice.requiresSign) {
+      signing = choice;
+      return open("signing");
+    }
+    resolveDecision(request, choice);
+    return open();
+  }
+  if (
+    key === "confirm" &&
+    page === "signing" &&
+    !overlay.querySelector('[data-action="confirm"]').disabled
+  ) {
+    resolveDecision(request, signing, true);
+    return open();
+  }
   const a =
     index === undefined
       ? who
@@ -258,13 +341,26 @@ export function action(key) {
   open();
 }
 export function refresh() {
-  if (sim.chat?.ready && shownChat !== sim.chat) {
+  if (["decision", "signing"].includes(page) && !queue.includes(request))
+    open();
+  const ready = autoRequest();
+  if (
+    !page &&
+    !document.activeElement?.matches("input,textarea,[contenteditable]") &&
+    ready
+  ) {
+    request = ready;
+    open("decision");
+  }
+  if (!page && sim.chat?.ready && shownChat !== sim.chat) {
     shownChat = sim.chat;
     open("chat", sim.chat.person);
   }
   if (who && !people.includes(who)) open();
   if (
-    ["overview", "person", "call", "meeting", "goals"].includes(page) &&
+    ["inbox", "overview", "person", "call", "meeting", "goals"].includes(
+      page,
+    ) &&
     !overlay.querySelector(":active")
   )
     render();

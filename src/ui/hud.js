@@ -1,3 +1,4 @@
+import { queue, crisisTime } from "../game/decisions";
 import { updateScreens } from "./screens";
 import "./style.css";
 import { camera, controls } from "../controls/view";
@@ -11,7 +12,7 @@ import {
   meeting,
   delivery,
 } from "../characters/life";
-import { score, done, notices } from "../game/rewards";
+import { score, money, goals, done, notices } from "../game/rewards";
 import { action, open, refresh, button } from "./panels";
 const icons = [
   "M3 20v-2q0-5 6-5t6 5v2 M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7 M16 4q6 3 0 6 M17 13q5 1 4 7",
@@ -32,8 +33,8 @@ const dock = ["Meeting", "Call in", "Coffee", "Announce", "Pantry", "Overview"]
 const ui = document.createElement("main");
 ui.className = "hud";
 ui.innerHTML = `<header class="brand"><b>38</b><section><strong>Skyline HQ</strong><small></small></section></header>
-<nav class="tools">${button("goals", "Goals <em></em>")}<button aria-label="Office guide" data-action="help">?</button></nav>
-<section class="stats"><section id="counts" aria-label="Staff activity"></section><section class="scores"><span></span><span></span></section></section>
+<nav class="tools">${button("inbox", "Inbox <em>0</em>")}${button("goals", "Goals <em></em>")}<button aria-label="Office guide" data-action="help">?</button></nav>
+<section class="stats"><section id="counts" aria-label="Staff activity"></section><section class="scores"><span></span><span></span><span></span><span></span></section></section>
 <section class="bottom"><section class="context"></section><nav class="dock">${dock}</nav></section><section class="toast" role="status"></section>`;
 document.body.append(ui);
 ui.onclick = (e) => {
@@ -52,11 +53,32 @@ function sync(dt) {
   if (update > 0) return;
   update = 0.2;
   refresh();
-  ui.querySelector("em").textContent = done.size + "/6";
-  ui.querySelector(".scores span").textContent = "Morale " + score.morale;
-  ui.querySelector(".scores span:last-child").textContent =
-    "Focus " + score.focus;
+  ui.querySelector('[data-action="goals"] em').textContent =
+    done.size + "/" + goals.length;
+  const inbox = ui.querySelector('[data-action="inbox"]');
+  inbox.querySelector("em").textContent = queue.length;
+  inbox.classList.toggle("pending", !!queue.length);
+  const values = [
+    "Morale " + score.morale,
+    "Focus " + score.focus,
+    "Rep " + score.reputation,
+    "Budget " + money(score.budget, true),
+  ];
+  ui.querySelectorAll(".scores span").forEach(
+    (el, i) => (el.textContent = values[i]),
+  );
+  const r = queue.find((q) => q.called) || queue.find((q) => q.snooze <= 0);
   const actions =
+    (r
+      ? button(
+          "view-" + r.id,
+          r.asker.name.split(" ")[0] +
+            ": " +
+            (r.called ? "Heading to desk…" : r.scenario.title) +
+            " · Open",
+          true,
+        )
+      : "") +
     (chat && !chat.ready
       ? "<span>Waiting for " +
         chat.person.name.split(" ")[0] +
@@ -95,7 +117,8 @@ export function hud(dt) {
   counters.forEach((node, i) => {
     if (node.value !== String(totals[i])) node.value = totals[i];
   });
-  if (info.textContent !== status) info.textContent = status;
+  const current = crisisTime > 0 ? "Handling crisis" : status;
+  if (info.textContent !== current) info.textContent = current;
   for (const [a, node] of tags)
     if (!people.includes(a)) {
       node.remove();

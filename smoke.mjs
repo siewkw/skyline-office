@@ -23,12 +23,73 @@ try {
     const [u, v] = route(player.p, x, z, true)[0];
     assert(Math.hypot(x - u, z - v) < 0.4, "Unreachable destination " + [x, z]);
   }
+  const {
+    scenarios,
+    rootScenarios,
+    followUpScenarios,
+    categories,
+    scenarioById,
+  } = await server.ssrLoadModule("/src/scenarios/index.js");
+  assert.equal(scenarios.length, 50);
+  assert.equal(new Set(scenarios.map((s) => s.id)).size, 50);
+  assert.deepEqual(
+    categories.map(
+      (cat) => rootScenarios.filter((s) => s.category === cat).length,
+    ),
+    [9, 8, 9, 8, 8],
+  );
+  const chains = new Set();
+  for (const s of scenarios) {
+    assert(categories.includes(s.category) && s.title && s.summary);
+    assert([2, 3].includes(s.choices.length));
+    assert.equal(!!s.followUp, followUpScenarios.includes(s));
+    if (s.category === "Signatures") {
+      assert(s.sign && s.docTitle && [2, 3].includes(s.docLines.length));
+      assert(s.choices.some((c) => c.requiresSign));
+    }
+    for (const [i, c] of s.choices.entries()) {
+      assert.equal(c.id, "abc"[i]);
+      assert(c.label && c.outcome && Object.keys(c.effects).length);
+      assert(!c.requiresSign || s.sign);
+      for (const [key, n] of Object.entries(c.effects)) {
+        assert(
+          ["morale", "focus", "budget", "reputation", "mood"].includes(key) &&
+            Number.isFinite(n),
+        );
+      }
+      if (c.followUp) {
+        assert(scenarioById(c.followUp.id)?.followUp && c.followUp.delay > 0);
+        chains.add(c.followUp.id);
+      }
+    }
+  }
+  assert.equal(chains.size, 8);
+  const d = await server.ssrLoadModule("/src/game/decisions.js");
+  const rewards = await server.ssrLoadModule("/src/game/rewards.js");
+  const { queue } = d;
+  const draws = new Map();
+  function checkQueue(t) {
+    assert(queue.length <= 3);
+    for (const r of queue)
+      if (!draws.has(r.id)) {
+        draws.set(r.id, r.scenario.id);
+        if (draws.size === 1) {
+          assert(Math.abs(t - 22) < 0.07);
+          assert(sim.secretary.line.includes(r.scenario.title));
+        }
+        if (draws.size > 1 && draws.size <= 3)
+          assert(t - lastArrival >= 60 - 0.001 && t - lastArrival <= 120.061);
+        lastArrival = t;
+      }
+  }
+  let lastArrival = 0;
   const sizes = new Set(),
     states = new Set();
   let completed = 0,
     active = false;
   for (let i = 0; i < 12500; i++) {
     sim.life(0.06, i * 0.06);
+    checkQueue((i + 1) * 0.06);
     tick(0.06, i * 0.06);
     for (const a of people) states.add(a.state);
     if (sim.status.startsWith("Team briefing")) {
@@ -64,6 +125,7 @@ try {
     for (let i = 0; i < limit * 20; i++) {
       time += 0.05;
       sim.life(0.05, time);
+      checkQueue(time);
       tick(0.05, time);
       if (check()) return;
     }
@@ -140,13 +202,91 @@ try {
   const vip = sim.guests.find((g) => g.vip);
   sim.greetGuest(vip);
   assert(vip.welcomed);
-  until(() => sim.guests.some(g => !g.vip));
-  const guest = sim.guests.find(g => !g.vip);
+  until(() => sim.guests.some((g) => !g.vip));
+  const guest = sim.guests.find((g) => !g.vip);
   sim.greetGuest(guest);
   assert(guest.welcomed);
   assert(score.morale > before.morale && score.focus > before.focus);
-  assert.equal(done.size, 6);
+  assert.deepEqual([...done].sort(), [0, 1, 2, 3, 4, 5]);
+  assert.equal(rewards.goals.length, 9);
   console.log("Round 2 actions and all seats passed");
+  // Finish the deck without handling any requests. Count across both rounds.
+  for (let i = 0; i < 12000 && draws.size < 42; i++) {
+    d.decisions(1);
+    checkQueue(++time);
+  }
+  assert.equal(new Set(draws.values()).size, 42);
+  for (let i = 0; i < 500 && queue.length < 3; i++) d.decisions(1);
+  assert.equal(queue.length, 3);
+  assert(!d.enqueue(rootScenarios[0]));
+  Object.assign(score, { morale: 76, focus: 80, reputation: 74 });
+  const oldest = queue[0];
+  d.decisions(240 - oldest.age);
+  assert(!queue.includes(oldest));
+  assert.equal(score.morale, 73);
+  assert.equal(score.reputation, 73);
+  assert(
+    rewards.notices.includes("Request expired · " + oldest.scenario.title),
+  );
+  function clearQueue() {
+    for (const r of [...queue]) d.resolveDecision(r, r.scenario.choices[1]);
+  }
+  // Expire remaining requests together, leaving no time for a new draw.
+  d.setFastMode(false);
+  for (const r of queue) r.age = 239;
+  d.decisions(1);
+  assert.equal(queue.length, 0);
+  const visit = d.enqueue(scenarioById("budget"));
+  assert(sim.secretary.line.includes(visit.asker.name.split(" ")[0]));
+  until(() => d.requestStatus(visit) === "At your desk");
+  assert.equal(visit.asker.p.z, -10);
+  assert(!d.autoRequest());
+  d.comeIn(visit);
+  until(() => d.autoRequest() === visit);
+  assert.equal(player.p.z, -13.5);
+  Object.assign(score, {
+    morale: 76,
+    focus: 80,
+    reputation: 74,
+    budget: 250000,
+  });
+  assert(d.resolveDecision(visit, visit.scenario.choices[0]));
+  assert.equal(rewards.decisionCount, 1);
+  assert.equal(score.budget, 241500);
+  assert.equal(score.reputation, 78);
+  for (const r of queue) r.age = 239;
+  d.decisions(1);
+  d.setFastMode(true);
+  d.decisions(2.99);
+  assert.equal(queue.length, 0);
+  d.decisions(0.02);
+  const deferred = queue[0];
+  d.later(deferred);
+  d.decisions(11.9);
+  assert.equal(d.requestStatus(deferred), "Snoozed");
+  d.decisions(0.2);
+  assert(deferred.spot);
+  const deal = d.enqueue(scenarioById("partner"));
+  const sign = deal.scenario.choices[0];
+  assert(!d.resolveDecision(deal, sign));
+  assert.equal(rewards.signedCount, 0);
+  assert(d.resolveDecision(deal, sign, true));
+  assert.equal(rewards.signedCount, 1);
+  while (queue.length < 3) d.enqueue(scenarioById("gear"));
+  d.decisions(6.1);
+  assert.equal(queue.length, 3);
+  assert(!queue.some((r) => r.scenario.id === "tour"));
+  d.resolveDecision(deferred, deferred.scenario.choices[1]);
+  d.decisions(0.1);
+  const tour = queue.find((r) => r.scenario.id === "tour");
+  assert(tour && d.resolveDecision(tour, tour.scenario.choices[0], true));
+  clearQueue();
+  assert(rewards.decisionCount >= 5);
+  assert.equal(rewards.signedCount, 2);
+  assert.equal(done.size, 9);
+  rewards.reward("", -200, -200, null, { budget: -1e6, reputation: -200 });
+  assert(Object.values(score).every((n) => n === 0));
+  console.log("Round 3 passed · 50 scenarios, 8 chains, 9 goals");
 } finally {
   await server.close();
 }

@@ -34,3 +34,11 @@ Published on GitHub Pages at https://siewkw.github.io/skyline-office/ from the r
 - Verified the original 750-second simulation and extended seat and action tests with npm test. Checked npm run build and browser layouts at 390×844 and 1280×800.
 
 ROUND2: DONE
+
+## Round 3
+- Added 42 shuffled CEO requests and eight choice-driven follow-ups across five categories. Ivy announces visitors, who reserve a chair or wait by the desk. Inbox supports three requests, deferral, expiry and calling visitors in.
+- Added decision previews, office reactions, RM Budget, Reputation and nine goals. Sign documents by drawing on the pad or holding for 450 ms and confirming.
+- Normal play starts requests at 22 seconds, then every 60–120 seconds when space permits. Use ?fast for accelerated testing.
+- Verified npm test and npm run build. Smoke coverage includes the full deck, queue timing, expiry, blocked follow-ups, signatures, goals and earlier office actions. Checked Chrome layouts at 390×844 and 1280×800 and exercised touch and mouse signing controls.
+
+ROUND3: DONE
