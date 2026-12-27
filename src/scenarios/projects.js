@@ -3,7 +3,7 @@ const ask = category("Project calls");
 export default [
   ask(
     "campaign",
-    "Campaign fork",
+    "Campaign direction",
     "We can afford a splashy city billboard or a series of customer stories.",
     c("A · Billboard", "KL gets a new skyline ad.", {
       budget: -14000,
@@ -33,7 +33,7 @@ export default [
   ),
   ask(
     "client",
-    "One demo slot",
+    "Client demo priority",
     "Our oldest account and a promising startup both want Thursday afternoon.",
     c("Back the regular", "Renewal secured.", {
       budget: 6000,
@@ -48,7 +48,7 @@ export default [
   ),
   ask(
     "extend",
-    "Map project crossroads",
+    "Map project scope",
     "Our delivery map is over budget but finally knows where the islands are.",
     c("Extend two weeks", "Ferries make the map.", {
       budget: -8000,
@@ -62,7 +62,7 @@ export default [
   ),
   ask(
     "pricing",
-    "Starter tier",
+    "Starter plan pricing",
     "Small shops love the demo but hesitate at checkout. Sales wants a cheaper plan.",
     c("Add a starter plan", "More shops join.", {
       reputation: 5,
@@ -102,7 +102,7 @@ export default [
   ),
   ask(
     "pack",
-    "Packaging rethink",
+    "Welcome kit packaging",
     "Our welcome kit ships more air than stationery. Two prototypes made the shortlist.",
     c("Recycled sleeve", "Less waste, lighter parcels.", {
       budget: 1600,
@@ -117,7 +117,7 @@ export default [
   ),
   ask(
     "push",
-    "Mobile push timing",
+    "Notification timing",
     "The voucher goes live at midnight. Half our customers mute late alerts.",
     c("Send at midnight", "Night owls snap it up.", {
       budget: 4500,

@@ -2,7 +2,7 @@ import { category, choice as c } from "./factory";
 export default [
   category("Approvals")(
     "encore",
-    "Satay encore",
+    "Office party encore",
     "The rooftop photos are a hit. Now the night shift wants its own party.",
     c(
       "Host a second night",
@@ -18,7 +18,7 @@ export default [
   ),
   category("Project calls")(
     "patch",
-    "Checkout double trouble",
+    "Checkout bug fix",
     "That early launch left a bug in checkout. Some orders appear twice.",
     c("Roll back now", "Duplicates stopped.", {
       budget: -4000,
@@ -57,7 +57,7 @@ export default [
   },
   category("Surprises")(
     "billing",
-    "Mixer mystery solved",
+    "Vendor billing mismatch",
     "The invoice audit found a duplicate hire. Echo Hall offers a discount for settling today.",
     c("Pay the corrected bill", "Discount locked in.", {
       budget: -5100,
@@ -71,7 +71,7 @@ export default [
   ),
   category("People issues")(
     "fairness",
-    "Fair Fridays",
+    "Remote work policy",
     "Word of the commute discussion travelled fast. Three more people want flexible Fridays.",
     c("Publish shared criteria", "Clear rules for everyone.", {
       morale: 5,
@@ -85,7 +85,7 @@ export default [
   ),
   category("Surprises")(
     "article",
-    "Friday front page",
+    "Press interview request",
     "A journalist liked our typo apology and wants the story behind the billboard.",
     c("Share the blooper reel", "A good laugh in print.", {
       reputation: 4,
@@ -98,7 +98,7 @@ export default [
   ),
   category("Project calls")(
     "scope",
-    "A fourth resort",
+    "Extra resort scope",
     "Our new hotel client thinks free setup covers its newest island property too.",
     c("Quote a fixed fee", "Paid installation agreed.", {
       budget: 4800,
@@ -112,7 +112,7 @@ export default [
   ),
   category("Approvals")(
     "referral",
-    "Lead’s first referral",
+    "Developer referral",
     "Our newly promoted lead knows an excellent developer who could start next week.",
     c("Fund a paid trial", "A new pair of hands.", {
       budget: -3000,

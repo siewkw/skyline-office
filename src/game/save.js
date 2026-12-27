@@ -1,0 +1,116 @@
+import {
+  score,
+  done,
+  decisionCount,
+  signedCount,
+  restoreRewards,
+  goals,
+  notices,
+} from "./rewards";
+import { used, restoreDeck, resetRequests } from "./decisions";
+import { rootScenarios } from "../scenarios";
+import { climate, weathers, syncClimate } from "../scene/atmosphere";
+import { audio, mute, setVolume } from "../audio/soundscape";
+export const key = "skyline-office-save-v1";
+export let status = "Saving…";
+export function serialize() {
+  return {
+    score: { ...score },
+    done: [...done],
+    decisionCount,
+    signedCount,
+    used: [...used],
+    atmosphere: { ...climate },
+    volume: audio.volume,
+  };
+}
+const defaults = serialize();
+let elapsed = 0,
+  last = "";
+function valid(d) {
+  const c = d.atmosphere;
+  return (
+    Object.keys(d.score).length === 4 &&
+    Object.keys(score).every(
+      (k) =>
+        Number.isFinite(d.score[k]) &&
+        d.score[k] >= 0 &&
+        (k === "budget" || d.score[k] <= 100),
+    ) &&
+    [d.signedCount, d.decisionCount].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    ) &&
+    d.signedCount <= d.decisionCount &&
+    Array.isArray(d.done) &&
+    d.done.every((i) => Number.isInteger(i) && goals[i]) &&
+    Array.isArray(d.used) &&
+    d.used.every((id) => rootScenarios.some((s) => s.id === id)) &&
+    Number.isFinite(c.hour) &&
+    c.hour >= 0 &&
+    c.hour < 24 &&
+    weathers.includes(c.weather) &&
+    typeof c.autoTime === "boolean" &&
+    typeof c.autoWeather === "boolean" &&
+    Number.isFinite(d.volume) &&
+    d.volume >= 0 &&
+    d.volume <= 1
+  );
+}
+function apply(d) {
+  restoreRewards(d);
+  restoreDeck(d.used);
+  for (const k of Object.keys(climate)) climate[k] = d.atmosphere[k];
+  syncClimate();
+  mute(true);
+  setVolume(d.volume);
+}
+export function restore(storage) {
+  try {
+    const d = JSON.parse((storage ?? localStorage).getItem(key));
+    if (!d || !valid(d)) return false;
+    apply(d);
+    status = "Autosaved";
+    return true;
+  } catch {
+    return false;
+  }
+}
+function fingerprint() {
+  return [
+    decisionCount,
+    done.size,
+    used.size,
+    climate.autoTime,
+    climate.autoWeather,
+    climate.weather,
+    climate.autoTime ? "" : climate.hour,
+    audio.volume,
+  ].join("/");
+}
+export function save(storage) {
+  elapsed = 0;
+  last = fingerprint();
+  try {
+    (storage ?? localStorage).setItem(key, JSON.stringify(serialize()));
+    status = "Autosaved";
+  } catch {
+    status = "Storage unavailable";
+  }
+}
+export function autosave(dt) {
+  elapsed += dt;
+  if (elapsed >= 5 || last !== fingerprint()) save();
+}
+export function reset(storage) {
+  resetRequests();
+  apply(defaults);
+  elapsed = 0;
+  last = fingerprint();
+  try {
+    (storage ?? localStorage).removeItem(key);
+    status = "Save cleared";
+  } catch {
+    status = "Storage unavailable";
+  }
+  notices.push("Progress reset · Welcome back, Adrian!");
+}

@@ -1,4 +1,11 @@
-import { decisions, queue, visiting, interruptVisit } from "../game/decisions";
+import { climate } from "../scene/atmosphere";
+import {
+  decisions,
+  queue,
+  visiting,
+  interruptVisit,
+  finishShift,
+} from "../game/decisions";
 import { player, people, person, team } from "./people";
 import { scene, desks, box, blue } from "../scene/world";
 import { ball } from "../furniture/interior";
@@ -130,7 +137,8 @@ export function callMeeting(
   join = true,
   ambient = false,
 ) {
-  if (!group.length) return;
+  group = group.filter((a) => !offDuty(a));
+  if (!group.length) return reward("Team off duty · Try after 7 am");
   endMeeting();
   if (join || group.includes(chat?.person)) cancelChat();
   group.forEach((a) => {
@@ -151,7 +159,12 @@ export function callMeeting(
   if (!ambient) reward(topic + " · Room booked", 2, 3, 2);
 }
 function meetings(dt) {
-  if (!meeting && (meetingTimer -= dt) <= 0) {
+  if (
+    !meeting &&
+    (meetingTimer -= dt) <= 0 &&
+    climate.hour >= 7 &&
+    climate.hour < 19.5
+  ) {
     const group = team
       .filter((a) => free(a) && !a.task)
       .sort(() => Math.random() - 0.5)
@@ -176,7 +189,7 @@ function meetings(dt) {
   if (time > 20) endMeeting();
 }
 function pairs(dt, t) {
-  if (!pair && (pairTimer -= dt) <= 0) {
+  if (!evening() && !pair && (pairTimer -= dt) <= 0) {
     const members = team
       .filter((a) => free(a) && !a.task)
       .sort(() => Math.random() - 0.5)
@@ -210,7 +223,33 @@ function pairs(dt, t) {
     pairTimer = 5;
   }
 }
+export const offDuty = (a) =>
+  a.state === "home" || (a.state === "walk" && a.next === "home");
+export const evening = () => climate.hour >= 19.5 || climate.hour < 5.5;
+let departure = 0;
+export function shifts(dt) {
+  departure -= dt;
+  for (const a of team.slice(2)) {
+    if (offDuty(a)) {
+      a.model.visible = a.state !== "home";
+      if (climate.hour >= 7 && climate.hour < 19.5) {
+        a.model.visible = true;
+        work(a);
+      }
+    } else if (
+      evening() &&
+      departure <= 0 &&
+      !a.task &&
+      finishShift(a) &&
+      free(a)
+    ) {
+      a.go(0, 10.5, "home", Infinity);
+      departure = 1.2;
+    }
+  }
+}
 export function life(dt, t) {
+  shifts(dt);
   visits(dt);
   actions(dt);
   meetings(dt);
@@ -283,6 +322,7 @@ export function activity(a) {
 
 export function free(a) {
   return (
+    !offDuty(a) &&
     !visiting(a) &&
     !meeting?.group.includes(a) &&
     !pair?.members.includes(a) &&
@@ -349,6 +389,7 @@ export function cancelChat() {
   }
 }
 export function callToOffice(a) {
+  if (offDuty(a)) return reward("Off duty · Try after 7 am");
   cancelChat();
   release(a);
   chat = { person: a, status: activity(a), ready: false };
@@ -394,6 +435,7 @@ export const tasks = [
   "Test new build",
 ];
 export function assignTask(a, task) {
+  if (offDuty(a)) return;
   release(a);
   if (a === host || cleaners.includes(a)) a.go(-2, 2, "priority", 18, pi);
   else resume(a);

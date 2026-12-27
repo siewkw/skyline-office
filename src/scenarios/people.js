@@ -3,7 +3,7 @@ const ask = category("People issues");
 export default [
   ask(
     "debate",
-    "Two strong opinions",
+    "Form design dispute",
     "Design wants a simpler form. Sales wants five more fields. The meeting is on slide 42.",
     c("Test both versions", "Customers break the tie.", {
       budget: -1500,
@@ -14,7 +14,7 @@ export default [
   ),
   ask(
     "mentor",
-    "First pitch nerves",
+    "Pitch coaching",
     "A junior analyst knows the numbers but freezes at the first question.",
     c(
       "Rehearse over coffee",
@@ -30,7 +30,7 @@ export default [
   ),
   ask(
     "complaint",
-    "Mailbox complaint",
+    "After-hours requests",
     "A teammate says urgent requests keep arriving after dinner with a dozen people copied.",
     c("Set a delivery curfew", "Dinner reclaimed.", {
       morale: 5,
@@ -61,7 +61,7 @@ export default [
   ),
   ask(
     "handoff",
-    "Handoff standoff",
+    "Release notes ownership",
     "Product and QA both say the other side owns release notes. Yesterday’s notes just say ‘updates’.",
     c("Run a joint clinic", "One shared checklist.", {
       focus: -3,
@@ -75,7 +75,7 @@ export default [
   ),
   ask(
     "burnout",
-    "Running on fumes",
+    "Team workload check",
     "Our busiest squad has skipped lunch three days running. The pantry misses them.",
     c(
       "Take a team break",
@@ -91,7 +91,7 @@ export default [
   ),
   ask(
     "credit",
-    "Missing credits",
+    "Award recognition",
     "The award slide lists sales alone. The data crew built the winning demo.",
     c(
       "Thank both teams publicly",
@@ -107,7 +107,7 @@ export default [
   ),
   ask(
     "noise",
-    "Desk next door",
+    "Desk noise issue",
     "The quiet corner now hosts daily speakerphone demos. Even the plants know the pitch.",
     c("Install acoustic panels", "Peace returns.", { budget: -2600, focus: 5 }),
     c("Rotate the demo desk", "A quieter morning.", {

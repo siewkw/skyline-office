@@ -1,6 +1,17 @@
 import {
+  climate,
+  phase,
+  weathers,
+  setTimeOfDay,
+  setWeather,
+  setAutoCycle,
+} from "../scene/atmosphere";
+import { audio, mute, setVolume } from "../audio/soundscape";
+import * as progress from "../game/save";
+import {
   queue,
   requestStatus,
+  setActiveRequest,
   autoRequest,
   later,
   comeIn,
@@ -74,11 +85,15 @@ const list = (items, key, active = () => false) =>
   items.map((v, i) => button(key + i, v, active(i))).join("");
 export function open(key, a) {
   backdropPressed = false;
+  confirming = false;
   page = key;
+  setActiveRequest(["decision", "signing"].includes(key) ? request : null);
   who = a;
   overlay.source = null;
   if (key === "meeting") {
-    invitees = a && !team.includes(a) ? [...team, a] : team;
+    invitees = (a && !team.includes(a) ? [...team, a] : team).filter(
+      (b) => !sim.offDuty(b),
+    );
     selected = new Set(a ? [a] : []);
     topic = 0;
     join = true;
@@ -133,7 +148,7 @@ function inbox() {
     queue
       .map(
         (r) =>
-          `<section class="request">${requester(r)}<h3>${r.scenario.title} · <small>${requestStatus(r)}</small></h3><div class="options">${button("now-" + r.id, "Come in now", true)}${r.snooze > 0 ? "" : button("later-" + r.id, "Later")}</div></section>`,
+          `<section class="request">${requester(r)}<h3>${r.scenario.title} · <small>${requestStatus(r)}</small></h3><div class="options">${sim.offDuty(r.asker) ? button("view-" + r.id, "Review remotely", true) : button("now-" + r.id, "Come in now", true)}${r.snooze > 0 ? "" : button("later-" + r.id, "Later")}</div></section>`,
       )
       .join("") || "<p>No decisions waiting. Enjoy the skyline!</p>"
   );
@@ -150,6 +165,41 @@ function paper() {
  <div class="options"><button class="hold">Hold to sign</button><button class="erase">Clear</button></div>
  <div class="options">${button("back", "Back")}<button class="highlight" data-action="confirm" disabled>Confirm signature</button></div>`;
 }
+let confirming = false;
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+function clock() {
+  const minutes = Math.floor(climate.hour * 60);
+  return (
+    [Math.floor(minutes / 60), minutes % 60]
+      .map((n) => String(n).padStart(2, "0"))
+      .join(":") +
+    " · " +
+    phase() +
+    " · " +
+    cap(climate.weather)
+  );
+}
+function choices(cmd, items, current) {
+  return (
+    '<div class="options">' +
+    items.map((v) => button(cmd + "-" + v, cap(v), current === v)).join("") +
+    "</div>"
+  );
+}
+function cozy() {
+  const volume = Math.round(audio.volume * 100);
+  return `<div class="clock">${clock()}</div>
+ <h3>Lo-fi & office sounds</h3>
+ <div class="mix">${button("mute", audio.muted ? "Unmute" : "Mute")}<input aria-label="Volume" type="range" min="0" max="100" value="${volume}"><output>${volume}%</output></div>
+ <h3>Time of day</h3>${choices("time", ["auto", "Morning", "Afternoon", "Sunset", "Night"], climate.autoTime ? "auto" : phase())}
+ <h3>Weather</h3>${choices("weather", ["auto", ...weathers], climate.autoWeather ? "auto" : climate.weather)}
+ <footer><small>${progress.status}</small>${confirming ? button("resetYes", "Confirm reset?", true) + button("cancel", "Cancel") : button("reset", "Reset progress")}</footer>`;
+}
+overlay.oninput = (e) => {
+  if (e.target.type !== "range") return;
+  setVolume(e.target.value / 100);
+  overlay.querySelector("output").textContent = e.target.value + "%";
+};
 function content() {
   switch (page) {
     case "inbox":
@@ -158,8 +208,10 @@ function content() {
       return card();
     case "signing":
       return paper();
+    case "cozy":
+      return cozy();
     case "help":
-      return `<p>You’re Adrian, CEO of Floor 38. Tap or click the floor to walk, a seat to sit, or a person to open their menu. Either mouse button works. On touch, hold to walk even over a person or seat. Pinch or scroll to zoom.</p><p>Choose Stand or a new destination to get up. Find your suite at the back left, the pantry in the middle and the glass meeting room on the right.</p><p>Counts cover 14 staff. Approve red-dot drafts before colleagues finish independently. Tap a dashboard for the roster. Meet VIPs at reception and check Goals for today’s list.</p><p>Ivy announces CEO requests. Inbox holds three. Meet at your desk or open the gold pill. Later buys time, but requests expire after four minutes. Draw or hold to sign documents, then confirm. Watch Budget and Reputation in Overview.</p>`;
+      return `<p>You’re Adrian, CEO of Floor 38. Tap or click the floor to walk, a seat to sit, or a person to open their menu. Either mouse button works. On touch, hold to walk even over a person or seat. Pinch or scroll to zoom.</p><p>Choose Stand or a new destination to get up. Find your suite at the back left, the pantry in the middle and the glass meeting room on the right.</p><p>Counts cover 14 staff. Approve red-dot drafts before colleagues finish independently. Tap a dashboard for the roster. Meet VIPs at reception and check Goals for today’s list.</p><p>Ivy announces CEO requests. Inbox holds three. Meet at your desk or open the gold pill. Later buys time, but requests expire after four minutes. Draw or hold to sign documents, then confirm. Watch Budget and Reputation in Overview.</p><p>Open Cozy to set time of day, weather and lo-fi volume. Progress autosaves in this browser. Most staff return at 7 am.</p>`;
     case "goals":
       return goals
         .map(
@@ -174,6 +226,7 @@ function content() {
         '<div class="options">' +
         people
           .slice(1)
+          .filter((a) => !sim.offDuty(a))
           .map((a) => button("call-" + people.indexOf(a), a.name))
           .join("") +
         "</div>"
@@ -189,9 +242,10 @@ function content() {
       return (
         `<p>${sim.meeting?.topic || sim.status} · ${sim.guests.length} visitor${sim.guests.length === 1 ? "" : "s"} ${sim.party ? "· Pantry break" : ""} ${sim.delivery ? "· Coffee run" : ""}</p>${gauge("Morale", score.morale)}${gauge("Focus", score.focus)}${gauge("Reputation", score.reputation)}<label class="meter">Budget <progress max="${Math.max(250000, score.budget)}" value="${score.budget}"></progress> ${money(score.budget)}</label><div class="summary">${sim.labels.map((l) => `<span data-status="${l}"><i></i>${l} ${sim.staff.filter((a) => sim.activity(a) === l).length}</span>`).join("")}</div>` +
         sim.staff
-          .map(
-            (a, i) =>
-              `<section class="row"><section><strong>${name(a)}</strong> · ${role(a)}<br>${dot(a)} ${a.task || ""}</section>${(sim.activity(a) === "Needs help" ? button("approve-" + i, "Approve", true) : "") + button("praise-" + i, "Praise")}${button("office-" + i, "Call in")}</section>`,
+          .map((a, i) =>
+            sim.offDuty(a)
+              ? `<section class="row">${name(a)} · Off duty</section>`
+              : `<section class="row"><section><strong>${name(a)}</strong> · ${role(a)}<br>${dot(a)} ${a.task || ""}</section>${(sim.activity(a) === "Needs help" ? button("approve-" + i, "Approve", true) : "") + button("praise-" + i, "Praise")}${button("office-" + i, "Call in")}</section>`,
           )
           .join("")
       );
@@ -210,6 +264,7 @@ function render() {
     chat: "Office Chat",
     call: "Call to office",
     announce: "All-hands",
+    cozy: "Cozy & Audio",
     help: "Office guide",
   };
   const html = `<article class="sheet ${page}" role="dialog" aria-label="${titles[page]}"><header><strong>${page === "person" && who === player ? "My office" : titles[page]}</strong><button aria-label="${page === "decision" ? "Later" : "Close"}" data-action="close">×</button></header>${content()}</article>`;
@@ -245,6 +300,24 @@ window.addEventListener("keydown", (e) => {
 });
 export function action(key) {
   const [cmd, index] = key.split("-");
+  if (key === "cozy") return open(key);
+  if (key === "mute") {
+    mute(!audio.muted);
+    if (page === "cozy") render();
+    return;
+  }
+  if (page === "cozy" && key !== "close") {
+    if (cmd === "time")
+      index === "auto" ? setAutoCycle(true) : setTimeOfDay(index);
+    if (cmd === "weather") setWeather(index);
+    if (key === "resetYes" && confirming) {
+      sim.stand();
+      progress.reset();
+      return open();
+    }
+    confirming = key === "reset";
+    return render();
+  }
   if (key === "inbox") return open(key);
   if (cmd === "now" || cmd === "view" || cmd === "later") {
     const r = index ? queue.find((q) => q.id === Number(index)) : request;
@@ -254,7 +327,7 @@ export function action(key) {
       return page === "inbox" ? render() : open();
     }
     request = r;
-    if (cmd === "now") {
+    if (cmd === "now" && !sim.offDuty(r.asker)) {
       comeIn(r);
       if (autoRequest() !== r) return open();
     }
@@ -341,6 +414,11 @@ export function action(key) {
   open();
 }
 export function refresh() {
+  if (page === "cozy") {
+    overlay.querySelector(".clock").textContent = clock();
+    overlay.querySelector("footer small").textContent = progress.status;
+    return;
+  }
   if (["decision", "signing"].includes(page) && !queue.includes(request))
     open();
   const ready = autoRequest();

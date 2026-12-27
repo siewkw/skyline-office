@@ -42,3 +42,13 @@ ROUND2: DONE
 - Verified npm test and npm run build. Smoke coverage includes the full deck, queue timing, expiry, blocked follow-ups, signatures, goals and earlier office actions. Checked Chrome layouts at 390×844 and 1280×800 and exercised touch and mouse signing controls.
 
 ROUND3: DONE
+
+## Round 3 polish and Round 4 Batch 1
+
+- Audited all 50 titles and varied Ivy’s announcements by urgency and category. Inbox and desk prompts follow each visitor through arrival, signing and departure.
+- Added continuous lighting, sunset shadows, illuminated skyline windows, four lamps, drifting clouds, glass streaks, rain and lightning. Eight coworkers leave through reception after hours. Unanswered requests remain available for remote review.
+- Added offline Web Audio lo-fi music and responsive office and weather sounds. The Cozy & Audio sheet controls volume, time, weather and a two-step progress reset.
+- Added browser autosave for stats, goals, decision totals, deck history, climate and volume. Use ?fresh to skip loading or ?fast for a 28-second day.
+- Verified npm test and npm run build. The 750-second simulation covers meetings of 3–6 with the day cycle running. Checked Chrome header geometry at 1280×800 and 390×844, reset controls and touch-mode save restoration.
+
+ROUND4_BATCH1: DONE

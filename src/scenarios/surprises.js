@@ -20,7 +20,7 @@ export default [
   ),
   urgent(
     "pr",
-    "Viral typo",
+    "Billboard typo",
     "Our billboard promises ‘free shipping forever’. The printer missed ‘this Friday’ and social media noticed.",
     c(
       "Own the typo publicly",
@@ -36,7 +36,7 @@ export default [
   ),
   ask(
     "vip",
-    "VIP bargaining",
+    "VIP contract negotiation",
     "A hotel group will sign today if we include setup across three resorts.",
     c(
       "Include setup",
@@ -52,7 +52,7 @@ export default [
   ),
   urgent(
     "deadline",
-    "Tender clock ticking",
+    "Urgent tender deadline",
     "The submission portal closes at noon. Our case study is still in rough notes.",
     c("Sprint to finish", "Submitted with minutes left.", {
       focus: -4,
@@ -83,7 +83,7 @@ export default [
   ),
   urgent(
     "ac",
-    "Tropical office mode",
+    "Air-con breakdown",
     "The AC stopped just as the sun reached the west windows. Facilities has one express slot.",
     c("Pay the express fee", "Cool air returns.", {
       budget: -2100,
@@ -94,7 +94,7 @@ export default [
   ),
   ask(
     "media",
-    "Live in five",
+    "Surprise media interview",
     "A business radio host downstairs has lost a guest. Can Adrian talk about local hiring?",
     c("Take the mic", "Floor 38 hits the airwaves.", {
       reputation: 5,
@@ -107,7 +107,7 @@ export default [
   ),
   urgent(
     "poach",
-    "Rival at reception",
+    "Competitor poaching attempt",
     "A competitor wants our top designer. The designer wants time to build a prototype.",
     c("Fund a design sprint", "Talent stays in house.", {
       budget: -7000,

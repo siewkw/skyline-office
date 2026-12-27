@@ -655,3 +655,121 @@ body {
     padding: 4px;
   }
 }
+.tools [data-action="mute"],
+.tools [data-action="cozy"],
+.tools [data-action="help"] {
+  width: 40px;
+  padding: 0;
+  font-size: 20px;
+  display: grid;
+  place-items: center;
+}
+.tools svg {
+  width: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.tools [data-action="cozy"],
+.clock {
+  color: #ffd690;
+}
+.clock {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.cozy footer,
+.mix {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mix input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  accent-color: #54e6af;
+}
+.mix output {
+  width: 42px;
+  text-align: right;
+}
+.cozy footer {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid #ffffff26;
+  flex-wrap: wrap;
+}
+.cozy footer small {
+  margin-right: auto;
+  color: #72e3bf;
+}
+.cozy .options button,
+.cozy footer button {
+  padding: 0 8px;
+  font-size: 12px;
+}
+@media (max-width: 1500px) {
+  .stats {
+    display: grid;
+    gap: 5px;
+    padding: 8px 12px;
+  }
+}
+@media (max-width: 1150px) {
+  .stats {
+    top: 80px;
+  }
+  .toast {
+    top: 150px;
+  }
+}
+@media (max-width: 1050px) {
+  .stats {
+    top: 67px;
+  }
+  .toast {
+    top: 130px;
+  }
+}
+@media (max-width: 520px) {
+  .tools {
+    gap: 3px;
+    right: 6px;
+  }
+  .tools button {
+    padding: 0 5px;
+    font-size: 11px;
+  }
+  .brand {
+    left: 6px;
+    max-width: calc(100vw - 285px);
+    padding: 5px 7px;
+  }
+  .brand b {
+    display: none;
+  }
+  .brand strong {
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .stats {
+    padding: 7px 10px;
+  }
+}
+@media (max-width: 375px) {
+  .brand section {
+    display: none;
+  }
+  .brand b {
+    display: grid;
+  }
+  .brand {
+    padding: 3px;
+  }
+}
+body:has(.sheet.decision, .sheet.signing) .context [data-action^="view-"] {
+  display: none;
+}

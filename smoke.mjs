@@ -40,6 +40,8 @@ try {
   );
   const chains = new Set();
   for (const s of scenarios) {
+    assert.match(s.title, /^[A-Z][A-Za-z0-9 ,.-]{5,}$/);
+    assert.doesNotMatch(s.title, /\b[A-Za-z]\b/);
     assert(categories.includes(s.category) && s.title && s.summary);
     assert([2, 3].includes(s.choices.length));
     assert.equal(!!s.followUp, followUpScenarios.includes(s));
@@ -67,6 +69,20 @@ try {
   const d = await server.ssrLoadModule("/src/game/decisions.js");
   const rewards = await server.ssrLoadModule("/src/game/rewards.js");
   const { queue } = d;
+  const progress = await server.ssrLoadModule("/src/game/save.js");
+  const initial = progress.serialize();
+  const sky = await server.ssrLoadModule("/src/scene/atmosphere.js");
+  const formats = new Set();
+  for (const scenario of scenarios) {
+    for (const id of [1, 2]) {
+      const line = d.announcement({ scenario, id, asker: team[0] });
+      assert.match(line, /^Adrian, .*Mia.*\.$/);
+      assert.doesNotMatch(line, /needs a call on|Desk next door|undefined|  /);
+      assert(line.toLowerCase().includes(scenario.title.toLowerCase()));
+      formats.add(line.toLowerCase().replace(scenario.title.toLowerCase(), ""));
+    }
+  }
+  assert.equal(formats.size, 12);
   const draws = new Map();
   function checkQueue(t) {
     assert(queue.length <= 3);
@@ -88,6 +104,7 @@ try {
   let completed = 0,
     active = false;
   for (let i = 0; i < 12500; i++) {
+    sky.updateAtmosphere(0.06);
     sim.life(0.06, i * 0.06);
     checkQueue((i + 1) * 0.06);
     tick(0.06, i * 0.06);
@@ -238,9 +255,13 @@ try {
   assert.equal(queue.length, 0);
   const visit = d.enqueue(scenarioById("budget"));
   assert(sim.secretary.line.includes(visit.asker.name.split(" ")[0]));
+  assert.equal(d.requestStatus(visit), "Walking in");
   until(() => d.requestStatus(visit) === "At your desk");
   assert.equal(visit.asker.p.z, -10);
   assert(!d.autoRequest());
+  d.setActiveRequest(visit);
+  assert.equal(d.requestStatus(visit), "With Adrian");
+  d.setActiveRequest(null);
   d.comeIn(visit);
   until(() => d.autoRequest() === visit);
   assert.equal(player.p.z, -13.5);
@@ -251,9 +272,13 @@ try {
     budget: 250000,
   });
   assert(d.resolveDecision(visit, visit.scenario.choices[0]));
+  assert.equal(d.requestStatus(visit), "Heading back");
+  assert(!queue.includes(visit));
   assert.equal(rewards.decisionCount, 1);
   assert.equal(score.budget, 241500);
   assert.equal(score.reputation, 78);
+  // Isolate fast-mode timing from the variable walk to the CEO suite.
+  d.setFastMode(false);
   for (const r of queue) r.age = 239;
   d.decisions(1);
   d.setFastMode(true);
@@ -287,6 +312,76 @@ try {
   rewards.reward("", -200, -200, null, { budget: -1e6, reputation: -200 });
   assert(Object.values(score).every((n) => n === 0));
   console.log("Round 3 passed · 50 scenarios, 8 chains, 9 goals");
+  const world = await server.ssrLoadModule("/src/scene/world.js");
+  const music = await server.ssrLoadModule("/src/audio/soundscape.js");
+  const { climate, lamps, setTimeOfDay, setWeather, updateAtmosphere, phase } =
+    sky;
+  setTimeOfDay("Morning");
+  const day = world.sun.intensity;
+  assert.equal(phase(), "Morning");
+  assert(lamps.every((l) => !l.intensity));
+  setTimeOfDay("Sunset");
+  assert.equal(phase(), "Sunset");
+  assert(world.sun.position.y < 10);
+  const gold = world.windowsMat.emissiveIntensity;
+  setTimeOfDay("Night");
+  assert(
+    world.sun.intensity < day &&
+      gold > 0 &&
+      world.windowsMat.emissiveIntensity > gold,
+  );
+  assert(
+    lamps.length === 4 && lamps.every((l) => l.intensity > 0 && !l.castShadow),
+  );
+  for (const w of sky.weathers) {
+    setWeather(w);
+    updateAtmosphere(0.1);
+    assert.equal(climate.weather, w);
+  }
+  let lightning = 0;
+  for (let i = 0; i < 230; i++) updateAtmosphere(0.1, () => lightning++);
+  assert(lightning > 0);
+  music.setVolume(0.37);
+  const storage = {
+    setItem(k, v) {
+      this[k] = v;
+    },
+    getItem(k) {
+      return this[k];
+    },
+    removeItem(k) {
+      delete this[k];
+    },
+  };
+  score.budget = 12345;
+  const snapshot = progress.serialize();
+  progress.save(storage);
+  const raw = storage[progress.key];
+  progress.reset(storage);
+  assert.equal(storage[progress.key], undefined);
+  assert.deepEqual(progress.serialize(), initial);
+  storage[progress.key] = "{";
+  assert(!progress.restore(storage));
+  storage[progress.key] = raw;
+  assert(progress.restore(storage));
+  assert.deepEqual(progress.serialize(), snapshot);
+  assert(music.audio.muted);
+  progress.reset(storage);
+  sim.endMeeting();
+  setTimeOfDay(22);
+  for (let i = 0; i < 750; i++) {
+    sim.life(0.06, i * 0.06);
+    tick(0.06, i * 0.06);
+    assert(people.length <= 19);
+  }
+  assert.equal(
+    team.filter((a) => a.state === "home" && !a.model.visible).length,
+    8,
+  );
+  setTimeOfDay(7);
+  sim.life(0.06, 46);
+  assert(team.every((a) => a.model.visible && !sim.offDuty(a)));
+  console.log("Round 4 passed · lighting, weather, shifts, save and reset");
 } finally {
   await server.close();
 }

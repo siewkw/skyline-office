@@ -36,7 +36,8 @@ export function monitor(x, z) {
   box(x, 1.39, z + 0.05, 1, 0.56, 0.02, blue);
   box(x, 0.92, z + 0.46, 0.72, 0.04, 0.23, dark);
 }
-scene.add(new T.HemisphereLight(0xfffaff, 0xffe1d2, 1.46));
+export const skyLight = new T.HemisphereLight(0xfffaff, 0xffe1d2, 1.46);
+scene.add(skyLight);
 export const sun = new T.DirectionalLight(0xffedd1, 2.55);
 sun.position.set(-12, 22, -8);
 scene.add(sun);
@@ -91,6 +92,12 @@ wall(-17, 0, 0.08, 22, 4);
 wall(17, 0, 0.08, 22, 1);
 wall(-9, 11, 16, 0.08, 0.6);
 wall(9, 11, 16, 0.08, 0.6);
+export const windowsMat = new T.MeshStandardMaterial({
+    color: 0xc2dfeb,
+    emissive: 0xffac46,
+    emissiveIntensity: 0,
+  }),
+  clusters = windowsMat.clone();
 for (let i = 0; i < 180; i++) {
   let x = ((i % 20) - 10) * 5,
     z = (Math.floor(i / 20) - 5) * 6;
@@ -99,7 +106,18 @@ for (let i = 0; i < 180; i++) {
   let h = 4 + Math.random() * 22;
   box(x, h / 2 - 20, z, 4, h, 4, [0x89adc9, 0x7095b6, 0xa7c4d6][i % 3]);
   for (let j = 1; j < h; j += 1.4)
-    box(x, j - 20, z, 4.04, 0.25, 4.04, 0xc2dfeb);
+    box(x, j - 20, z, 4.04, 0.25, 4.04, windowsMat);
+  if (i % 3)
+    for (let k = 0; k < 4; k++)
+      box(
+        x + (i % 4) - 1.5,
+        h - 21 - k * 1.4,
+        z + 2.04,
+        0.74,
+        0.49,
+        0.06,
+        clusters,
+      );
 }
 wall(-5, -7, 0.08, 8);
 wall(-12, -3, 10, 0.08);

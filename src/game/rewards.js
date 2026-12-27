@@ -62,3 +62,11 @@ export function recordDecision(choice, asker) {
     e,
   );
 }
+export function restoreRewards(data) {
+  Object.assign(score, data.score);
+  decisionCount = data.decisionCount;
+  signedCount = data.signedCount;
+  done.clear();
+  data.done.forEach((id) => done.add(id));
+  notices.length = 0;
+}

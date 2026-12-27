@@ -18,7 +18,7 @@ export default [
   ),
   ask(
     "hire",
-    "Another support hire",
+    "Support team hiring",
     "Our ticket queue now has a second page. Can we fund a new hire or rotate the team?",
     c("Fund the role", "Help is on the way.", {
       budget: -15000,
@@ -64,7 +64,7 @@ export default [
   ),
   ask(
     "gear",
-    "Laptop rescue",
+    "Design laptop replacement",
     "The design laptop sounds like a plane leaving KLIA. Repair or replace?",
     c("Replace it", "Quiet at last.", { budget: -7200, focus: 5, mood: 4 }),
     c("Send for repair", "Loaner issued.", {
@@ -90,7 +90,7 @@ export default [
   ),
   ask(
     "overtime",
-    "Weekend cover",
+    "Weekend staffing",
     "A warehouse move needs weekend support. The client can wait until Monday for a fee rebate.",
     c("Pay volunteers double", "Weekend rota filled.", {
       budget: -3200,
@@ -105,7 +105,7 @@ export default [
   ),
   ask(
     "training",
-    "Workshop seats",
+    "Design workshop places",
     "A local studio offers a day of accessible design training. One ticket or the whole crew?",
     c("Book the team", "New skills all round.", {
       budget: -4200,
@@ -121,7 +121,7 @@ export default [
   ),
   ask(
     "intern",
-    "Intern to analyst",
+    "Intern promotion",
     "Our intern found a reporting error nobody else caught. Graduation is next week.",
     c("Make an offer", "First job secured!", {
       budget: -9000,

@@ -1,0 +1,223 @@
+import * as T from "three";
+import { scene, skyLight, sun, windowsMat, clusters, box, dark } from "./world";
+export const climate = {
+  hour: 9.5,
+  weather: "clear",
+  autoTime: true,
+  autoWeather: true,
+};
+export const weathers = ["clear", "clouds", "rain", "storm"];
+const fast = new URLSearchParams(globalThis.location?.search).has("fast");
+const hours = { Morning: 9.5, Afternoon: 14, Sunset: 18.5, Night: 22 };
+export function phase() {
+  const h = climate.hour;
+  return h < 6 || h >= 20
+    ? "Night"
+    : h < 12
+      ? "Morning"
+      : h < 17
+        ? "Afternoon"
+        : "Sunset";
+}
+export function setAutoCycle(on) {
+  climate.autoTime = on;
+}
+export function setTimeOfDay(value) {
+  const hour = hours[value] ?? value;
+  if (!Number.isFinite(hour)) return;
+  climate.hour = ((hour % 24) + 24) % 24;
+  setAutoCycle(false);
+  updateAtmosphere(0);
+}
+let weatherTimer = 90 + Math.random() * 60,
+  flashTimer = 15,
+  flash = 0;
+export function setWeather(type) {
+  if (type === "auto") {
+    climate.autoWeather = true;
+    return;
+  }
+  if (!weathers.includes(type)) return;
+  climate.weather = type;
+  climate.autoWeather = false;
+  flash = 0;
+  flashTimer = 12 + Math.random() * 10;
+  updateAtmosphere(0);
+}
+const shade = new T.MeshStandardMaterial({
+  color: 0xffdc95,
+  emissive: 0xffaa44,
+});
+export const lamps = [
+  [-13, 1.6, -12, 0.91],
+  [9, 2.2, 2, 0.67],
+  [0, 2.1, -9.5, 1],
+  [-9, 2.4, 2, 0],
+].map(([x, y, z, b]) => {
+  const light = new T.PointLight(0xffb257, 0, 7);
+  light.position.set(x, y, z);
+  const bulb = new T.Mesh(new T.CylinderGeometry(0.18, 0.34, 0.36, 12), shade);
+  bulb.position.copy(light.position);
+  box(x, (y + b) / 2, z, 0.055, y - b, 0.055, dark);
+  box(x, b + 0.03, z, 0.41, 0.06, 0.41, dark);
+  scene.add(light, bulb);
+  return light;
+});
+const cloudMat = new T.MeshBasicMaterial({
+  transparent: true,
+  depthWrite: false,
+});
+const clouds = new T.InstancedMesh(
+  new T.IcosahedronGeometry(1, 1),
+  cloudMat,
+  27,
+);
+const puff = new T.Object3D();
+for (let i = 0; i < 27; i++) {
+  const center = i % 3 === 1;
+  puff.position.set(
+    Math.floor(i / 3) * 10 - 42 + (i % 3) * 2,
+    5 + ((i * 7) % 5) * 0.43,
+    -23 - (Math.floor(i / 3) % 3) * 4,
+  );
+  puff.scale.set(2.6, center ? 1.8 : 1, 1.6);
+  puff.updateMatrix();
+  clouds.setMatrixAt(i, puff.matrix);
+}
+scene.add(clouds);
+function rainLayer(glass) {
+  const count = glass ? 210 : 1600;
+  const geo = new T.BufferGeometry();
+  const coords = new T.BufferAttribute(new Float32Array(count * 6), 3);
+  geo.setAttribute("position", coords);
+  const lines = new T.LineSegments(
+    geo,
+    new T.LineBasicMaterial({
+      color: 0xcceeff,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  lines.frustumCulled = false;
+  scene.add(lines);
+  const height = glass ? 3.7 : 30;
+  const drops = Array.from({ length: count }, (_, i) => {
+    let x = Math.random() * 34 - 17,
+      z = x < -5 ? -16 : -11;
+    if (i % 3 === 0) {
+      x = -17;
+      z = Math.random() * 27 - 16;
+    }
+    if (!glass) {
+      if (i % 3 === 0) x -= Math.random() * 15;
+      else z -= Math.random() * 16;
+    } else if (i % 3 === 0) x += 0.06;
+    else z += 0.06;
+    return [
+      x,
+      z,
+      height * Math.random(),
+      (0.5 + Math.random()) * (glass ? 0.63 : 12),
+    ];
+  });
+  return (dt, wet) => {
+    lines.visible = wet > 0.01;
+    if (!lines.visible) return;
+    lines.material.opacity = wet * (glass ? 0.46 : 0.6);
+    const n = Math.floor(count * (0.35 + 0.65 * wet));
+    geo.setDrawRange(0, n * 2);
+    for (let i = 0; i < n; i++) {
+      const d = drops[i],
+        [x, z, , speed] = d;
+      d[2] = (d[2] + height - speed * dt) % height;
+      const y = d[2] + (glass ? 0.05 : -15);
+      coords.setXYZ(i * 2, x, y, z);
+      coords.setXYZ(
+        i * 2 + 1,
+        x + (glass ? 0 : 0.13),
+        y + speed * 0.03 + (glass ? 0.16 : 0),
+        z,
+      );
+    }
+    coords.needsUpdate = true;
+  };
+}
+const outside = rainLayer(false),
+  glass = rainLayer(true);
+const smooth = T.MathUtils.smoothstep;
+let wet = 0,
+  cover = 0,
+  elapsed = 0;
+const tint = new T.Color();
+export function syncClimate() {
+  wet = climate.weather === "storm" ? 1 : climate.weather === "rain" ? 0.55 : 0;
+  cover = climate.weather === "clear" ? 0 : 1;
+  flash = 0;
+  flashTimer = 12 + Math.random() * 10;
+  weatherTimer = 90 + Math.random() * 60;
+  updateAtmosphere(0);
+}
+export function updateAtmosphere(dt, thunder = () => {}) {
+  if (climate.autoTime)
+    climate.hour = (climate.hour + (24 * dt) / (fast ? 28 : 360)) % 24;
+  if (climate.autoWeather && (weatherTimer -= dt) <= 0) {
+    setWeather(
+      weathers[
+        (weathers.indexOf(climate.weather) +
+          1 +
+          Math.floor(Math.random() * 3)) %
+          4
+      ],
+    );
+    climate.autoWeather = true;
+    weatherTimer = 90 + Math.random() * 60;
+  }
+  const { hour: h, weather: w } = climate;
+  elapsed += dt;
+  const night = 1 - smooth(h, 5, 6) + smooth(h, 18.6, 20.3);
+  const sunset = smooth(h, 16.5, 18.4) * (1 - night);
+  const glow = night + 0.76 * sunset;
+  const blend = 1 - Math.exp(-dt * 0.9);
+  cover += ((w === "clear" ? 0 : 1) - cover) * blend;
+  wet += ((w === "rain" ? 0.55 : w === "storm" ? 1 : 0) - wet) * blend;
+  clouds.visible = cover > 0.01;
+  clouds.position.x = 6 * Math.sin(elapsed * 0.035);
+  cloudMat.opacity = cover * 0.88;
+  cloudMat.color.set(0xf7faff).lerp(tint.set(0x516183), Math.max(night, wet));
+  outside(dt, wet);
+  glass(dt, wet);
+  flash *= Math.exp(-dt * 9);
+  if (w === "storm" && (flashTimer -= dt) <= 0) {
+    flash = 0.48;
+    flashTimer = 12 + Math.random() * 10;
+    thunder();
+  }
+  scene.background
+    .set(0xc5eaff)
+    .lerp(tint.set(0xbfe2f5), smooth(h, 10, 14))
+    .lerp(tint.set(0xff9e80), sunset)
+    .lerp(tint.set(0x202448), night)
+    .lerp(tint.set(0x394863), wet * 0.8)
+    .addScalar(flash);
+  scene.fog.color.copy(scene.background);
+  scene.fog.density = 0.003 + 0.009 * glow + 0.012 * wet;
+  skyLight.color.set(0xfffaff).lerp(tint.set(0x99acff), night);
+  skyLight.intensity = 1.46 - 0.59 * night - 0.22 * wet;
+  sun.position.set(
+    -12 + 31 * (smooth(h, 10, 18) - smooth(h, 20, 24)),
+    22 - 16 * sunset,
+    -8,
+  );
+  sun.color
+    .set(0xffedd1)
+    .lerp(tint.set(0xff9950), sunset)
+    .lerp(tint.set(0x94aaff), night);
+  sun.intensity =
+    2.55 * (1 - 0.79 * night) * (1 - 0.22 * cover - 0.5 * wet) + flash * 3;
+  windowsMat.color.set(0xc2dfeb).lerp(tint.set(0xc07932), glow);
+  windowsMat.emissiveIntensity = glow * 0.88;
+  clusters.emissiveIntensity = glow * 2;
+  shade.emissiveIntensity = glow * 1.7;
+  for (const light of lamps) light.intensity = glow * 10;
+}
+updateAtmosphere(0);

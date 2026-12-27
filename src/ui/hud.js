@@ -1,4 +1,6 @@
-import { queue, crisisTime } from "../game/decisions";
+import { audio } from "../audio/soundscape";
+import { phase, climate } from "../scene/atmosphere";
+import { queue, requestStatus, crisisTime } from "../game/decisions";
 import { updateScreens } from "./screens";
 import "./style.css";
 import { camera, controls } from "../controls/view";
@@ -33,7 +35,7 @@ const dock = ["Meeting", "Call in", "Coffee", "Announce", "Pantry", "Overview"]
 const ui = document.createElement("main");
 ui.className = "hud";
 ui.innerHTML = `<header class="brand"><b>38</b><section><strong>Skyline HQ</strong><small></small></section></header>
-<nav class="tools">${button("inbox", "Inbox <em>0</em>")}${button("goals", "Goals <em></em>")}<button aria-label="Office guide" data-action="help">?</button></nav>
+<nav class="tools">${button("inbox", "Inbox <em>0</em>")}${button("goals", "Goals <em></em>")}<button data-action="mute" aria-label="Unmute"><svg viewBox="0 0 24 24"><path/></svg></button><button data-action="cozy" aria-label="Cozy & Audio"></button><button aria-label="Office guide" data-action="help">?</button></nav>
 <section class="stats"><section id="counts" aria-label="Staff activity"></section><section class="scores"><span></span><span></span><span></span><span></span></section></section>
 <section class="bottom"><section class="context"></section><nav class="dock">${dock}</nav></section><section class="toast" role="status"></section>`;
 document.body.append(ui);
@@ -53,6 +55,21 @@ function sync(dt) {
   if (update > 0) return;
   update = 0.2;
   refresh();
+  const speaker = ui.querySelector('[data-action="mute"]');
+  speaker.setAttribute("aria-label", audio.muted ? "Unmute" : "Mute");
+  speaker
+    .querySelector("path")
+    .setAttribute(
+      "d",
+      "M3 9h4l5-5v16l-5-5H3Z " +
+        (audio.muted ? "M16 9l6 6m0-6-6 6" : "M16 8q4 4 0 8m3-11q7 7 0 14"),
+    );
+  const cozy = ui.querySelector('[data-action="cozy"]');
+  cozy.textContent =
+    { storm: "⛈", rain: "☂", clouds: "☁" }[climate.weather] ||
+    { Night: "☾", Sunset: "🌇" }[phase()] ||
+    "☀";
+  cozy.title = "Cozy & Audio";
   ui.querySelector('[data-action="goals"] em').textContent =
     done.size + "/" + goals.length;
   const inbox = ui.querySelector('[data-action="inbox"]');
@@ -69,12 +86,14 @@ function sync(dt) {
   );
   const r = queue.find((q) => q.called) || queue.find((q) => q.snooze <= 0);
   const actions =
-    (r
+    (r && !document.querySelector(".sheet.decision,.sheet.signing")
       ? button(
           "view-" + r.id,
           r.asker.name.split(" ")[0] +
             ": " +
-            (r.called ? "Heading to desk…" : r.scenario.title) +
+            (requestStatus(r) === "Waiting"
+              ? r.scenario.title
+              : requestStatus(r)) +
             " · Open",
           true,
         )
@@ -144,7 +163,11 @@ export function hud(dt) {
     }
     v.y += 2.12;
     v.project(camera);
-    tag.hidden = Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || Math.abs(v.z) > 1;
+    tag.hidden =
+      !a.model.visible ||
+      Math.abs(v.x) > 1 ||
+      Math.abs(v.y) > 1 ||
+      Math.abs(v.z) > 1;
     if (!tag.hidden) {
       tag.style.left = (v.x + 1) * 50 + "%";
       tag.style.top = (1 - v.y) * 50 + "%";
