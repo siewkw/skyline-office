@@ -75,17 +75,23 @@ export function draw() {
 }
 function pick(e) {
   const r = ray(e);
-  const body = r
-    .intersectObjects(people.map((a) => a.model))
-    .find((h) => h.object.visible);
+  const meshes = [];
+  for (const { model } of people)
+    model.traverseVisible((child) => {
+      if (child.isMesh) meshes.push(child);
+    });
+  const body = r.intersectObjects(meshes, false)[0];
   const object = r.intersectObjects(targets)[0];
-  const person = people.find((a) => a.model === body?.object.parent);
+  let root = body?.object;
+  while (root && root.parent !== scene) root = root.parent;
+  const person = people.find((a) => a.model === root);
   // Feet and chair arms remain seat targets beneath a seated colleague.
   if (
     object &&
     (!person ||
-      object.distance < body.distance ||
-      (object.object.userData.seatId && body.point.y < 0.75))
+      (object.object.userData.seatId
+        ? body.point.y < 0.75
+        : object.distance < body.distance))
   )
     return object.object.userData;
   if (person) return { person };

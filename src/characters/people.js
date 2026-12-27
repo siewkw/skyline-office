@@ -3,10 +3,10 @@ import { scene, desks } from "../scene/world";
 import { route } from "./path";
 export const people = [];
 export function person(name, x, z, color) {
-  const { model, legs, arms, prop } = createCharacterModel(
+  const { model, legs, arms, prop, pose } = createCharacterModel(
     color,
     people.length,
-    {},
+    { name },
   );
   const p = model.position;
   scene.add(model);
@@ -19,6 +19,7 @@ export function person(name, x, z, color) {
     mood: 72,
     arms,
     prop,
+    pose,
     name,
     model,
     p,
@@ -82,23 +83,31 @@ export function tick(dt, t) {
     const seated = ["work", "meeting", "relax", "sit", "office"].includes(
       a.state,
     );
-    a.p.y = seated ? (a.seat?.sofa ? 0.15 : -0.07) : 0;
-    a.legs.forEach((l) => {
-      l.position.z = seated ? 0.23 : 0;
-      l.position.y = seated ? 0.42 : 0.31;
+    // The underside of the seated legs is about 0.32 above the model origin.
+    a.p.y = seated ? (a.seat?.height ?? 0.575) - 0.32 : 0;
+    const coffee = (a.cup -= dt) > 0 || a.state === "coffee";
+    const stride = a.path.length ? Math.sin(t * 12) : 0;
+    a.legs.forEach((leg, i) => {
+      leg.rotation.x = seated ? -1.43 : (i ? -1 : 1) * stride * 0.56;
     });
-    a.arms.forEach(
-      (arm, i) =>
-        (arm.rotation.x = a.path.length
-          ? 0.44 * Math.sin(t * 12 - i * Math.PI)
-          : ["present", "play", "mop"].includes(a.state)
-            ? -1 + 0.5 * Math.sin(t * 5)
-            : seated
-              ? -0.8
-              : 0),
-    );
-    if ((a.wave -= dt) > 0)
-      a.arms[1].rotation.x = -2.5 + 0.35 * Math.sin(t * 10);
+    a.arms.forEach((arm, i) => {
+      arm.rotation.z = 0;
+      arm.rotation.x = a.path.length
+        ? (i ? 1 : -1) * stride * 0.44
+        : ["present", "play", "mop"].includes(a.state)
+          ? -1 + 0.5 * Math.sin(t * 5)
+          : seated
+            ? -0.8
+            : 0;
+    });
+    if ((a.wave -= dt) > 0) {
+      const left =
+        coffee || ["papers", "mop", "empty", "play"].includes(a.state);
+      const arm = a.arms[left ? 0 : 1];
+      arm.rotation.z = left ? -0.55 : 0.55;
+      arm.rotation.x = -2.5 + 0.35 * Math.sin(t * 10);
+    }
+    if (coffee || a.state === "papers") a.arms[1].rotation.x = -1.38;
     if (a.turn > 0) {
       a.turn -= dt;
       if (a.turn > 0)
@@ -106,18 +115,10 @@ export function tick(dt, t) {
       else if (a.state !== "walk") a.model.rotation.y = a.angle;
     }
     a.prop.visible =
-      (a.cup -= dt) > 0 ||
-      ["coffee", "play", "mop", "papers", "empty"].includes(a.state);
-    if (a.state === "papers") a.prop.scale.set(0.4, 0.06, 0.48);
-    if (a.cup > 0 || a.state === "coffee") a.prop.scale.set(0.2, 0.24, 0.2);
-    if (a.state === "play") a.prop.scale.set(0.33, 0.33, 0.08);
-    a.legs.forEach(
-      (l, i) =>
-        (l.rotation.x = a.path.length
-          ? Math.sin(t * 12 + i * Math.PI) * 0.56
-          : seated
-            ? -0.85
-            : 0),
-    );
+      coffee || ["play", "mop", "papers", "empty"].includes(a.state);
+    if (coffee) a.prop.scale.set(0.2, 0.24, 0.2);
+    else if (a.state === "papers") a.prop.scale.set(0.4, 0.06, 0.48);
+    else if (a.state === "play") a.prop.scale.set(0.33, 0.33, 0.08);
+    if (a.prop.visible) a.pose(a.state, coffee);
   }
 }

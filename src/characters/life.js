@@ -12,7 +12,7 @@ const cleaners = [
 ];
 for (const c of cleaners) {
   c.prop.scale.set(0.06, 1.55, 0.06);
-  box(0, -0.48, 0, 9, 0.08, 3, blue, c.prop);
+  box(0, -0.48, 0, 9, 0.08, 3, blue, c.prop).castShadow = true;
 }
 export function say(a, line) {
   a.line = line;
@@ -31,7 +31,6 @@ team[0].review = true;
 team[0].wait = 9;
 team[1].wait = 4;
 work(secretary);
-secretary.prop.scale.set(0.4, 0.06, 0.48);
 let guestTimer = 0,
   count = 0,
   meetingTimer = 23,
@@ -233,9 +232,19 @@ export function life(dt, t) {
       a.go(-11, -10.5, "papers", 4, pi);
     else if (a === secretary || Math.random() < 0.38)
       a.go(-2 + Math.random() * 2, -8.75, "coffee", 6, pi);
-    else if (Math.random() < 0.5)
-      a.go([7.5, 9, 10.5][Math.floor(Math.random() * 3)], 1, "relax", 9);
-    else a.go(Math.random() * 26 - 13, Math.random() * 12 - 5, "explore", 4);
+    else if (Math.random() < 0.5) {
+      const available = seats.filter(
+        (s) => s.sofa && s.z === 0 && !people.some((other) => other.seat === s),
+      );
+      const seat = available[Math.floor(Math.random() * available.length)];
+      if (!seat) {
+        work(a);
+        continue;
+      }
+      a.go(seat.x, seat.approach, "relax", 9, seat.angle);
+      a.seat = seat;
+      a.path.unshift([seat.x, seat.z]);
+    } else a.go(Math.random() * 26 - 13, Math.random() * 12 - 5, "explore", 4);
   }
 }
 

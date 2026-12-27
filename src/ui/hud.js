@@ -119,7 +119,7 @@ export function hud(dt) {
       tag.dataset.status = label;
       tag.setAttribute("aria-label", a.name + ", " + label);
     }
-    v.y += 2;
+    v.y += 2.12;
     v.project(camera);
     tag.hidden = Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || Math.abs(v.z) > 1;
     if (!tag.hidden) {
