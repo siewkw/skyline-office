@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { Matrix4, Vector3 } from "three";
 import { createServer } from "vite";
 const server = await createServer({
   server: { middlewareMode: true, hmr: false },
@@ -403,6 +404,47 @@ try {
   sim.life(0.06, 46);
   assert(team.every((a) => a.model.visible && !sim.offDuty(a)));
   console.log("Round 4 passed · lighting, weather, shifts, save and reset");
+
+  // Read the rendered parts after interior.js batches the desk geometry.
+  function deskParts(width, height, depth) {
+    const parts = [];
+    const matrix = new Matrix4();
+    const size = new Vector3(width, height, depth);
+    for (const batch of world.scene.children) {
+      if (!batch.isInstancedMesh) continue;
+      for (let i = 0; i < batch.count; i++) {
+        batch.getMatrixAt(i, matrix);
+        if (new Vector3().setFromMatrixScale(matrix).distanceTo(size) < 0.001)
+          parts.push(new Vector3().setFromMatrixPosition(matrix));
+      }
+    }
+    return parts;
+  }
+  const housings = deskParts(1.1, 0.66, 0.09);
+  const screens = deskParts(1, 0.56, 0.02);
+  const keyboards = deskParts(0.72, 0.04, 0.23);
+  const workstations = [...world.desks, [-3, 0], [-11, -13.5]];
+  assert.equal(workstations.length, 12);
+  for (const parts of [housings, screens, keyboards])
+    assert.equal(parts.length, workstations.length);
+  for (const [x, z] of workstations) {
+    const chair = seats.find((seat) => seat.x === x && seat.z === z && !seat.sofa);
+    assert(chair, `Missing desk chair at ${x}, ${z}`);
+    const nearby = (part) => part.x === x && Math.abs(part.z - z) < 2;
+    const housing = housings.find(nearby);
+    const screen = screens.find(nearby);
+    const keyboard = keyboards.find(nearby);
+    assert(housing && screen && keyboard, `Missing desk parts at ${x}, ${z}`);
+    const towardChair = Math.sign(z - housing.z);
+    const screenDirection = Math.sign(screen.z - housing.z);
+    const keyboardSide = Math.sign(keyboard.z - housing.z);
+    assert.equal(towardChair, -Math.cos(chair.angle), `Chair at ${x}, ${z}`);
+    assert.equal(screenDirection, towardChair, `Screen at ${x}, ${z}`);
+    assert.equal(keyboardSide, towardChair, `Keyboard at ${x}, ${z}`);
+    assert((keyboard.z - screen.z) * towardChair > 0 &&
+      (z - keyboard.z) * towardChair > 0, `Keyboard placement at ${x}, ${z}`);
+  }
+  console.log("All 12 desk screens and keyboards face their chairs");
 } finally {
   await server.close();
 }

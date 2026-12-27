@@ -31,11 +31,11 @@ export function table(x, z, w, d, c = white, h = 0.85) {
   for (let s of [-1, 1])
     box(x + s * (w / 2 - 0.17), h / 2, z, 0.09, h, d * 0.8, dark);
 }
-export function monitor(x, z) {
+export function monitor(x, z, facingZ = 1) {
   box(x, 1, z, 0.08, 0.4, 0.1, dark);
   box(x, 1.39, z, 1.1, 0.66, 0.09, dark);
-  box(x, 1.39, z + 0.05, 1, 0.56, 0.02, blue);
-  box(x, 0.92, z + 0.46, 0.72, 0.04, 0.23, dark);
+  box(x, 1.39, z + facingZ * 0.05, 1, 0.56, 0.02, blue);
+  box(x, 0.92, z + facingZ * 0.46, 0.72, 0.04, 0.23, dark);
 }
 export const skyLight = new T.HemisphereLight(0xfffaff, 0xffe1d2, 1.46);
 scene.add(skyLight);
@@ -168,7 +168,7 @@ wall(-12, -3, 10, 0.08);
 wall(6, -7.5, 0.08, 7);
 wall(12.5, -4, 9, 0.08);
 table(-11, -12, 5.4, 2, 0x864a32);
-monitor(-11, -12.2);
+monitor(-11, -12.2, -1);
 table(11.5, -7, 6, 1.65);
 box(11.5, 2, -10.86, 5, 2.4, 0.15, dark);
 solid(0, 0.5, -10, 7, 1, 1.4, wood);
