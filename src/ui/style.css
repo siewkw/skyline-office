@@ -6,6 +6,9 @@ body {
   user-select: none;
 }
 canvas {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
   display: block;
 }
 header,

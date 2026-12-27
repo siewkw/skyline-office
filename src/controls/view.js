@@ -42,6 +42,9 @@ export function ray(e) {
 }
 window.oncontextmenu = (e) => {
   e.preventDefault();
+  if (e.pointerType !== "touch") walk(e);
+};
+export function walk(e) {
   const hit = ray(e).ray.intersectPlane(
     new T.Plane(new T.Vector3(0, 1, 0), 0),
     new T.Vector3(),
@@ -59,7 +62,7 @@ window.oncontextmenu = (e) => {
     ring.position.set(target[0], 0.05, target[1]);
     ring.visible = true;
   }
-};
+}
 export function draw() {
   if (!player.path.length) ring.visible = false;
   camera.position.copy(player.p).add(new T.Vector3(19, 39, 48));
