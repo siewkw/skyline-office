@@ -11,6 +11,7 @@ const dims = {
   eye: 0.061,
 };
 const materials = new Map();
+const detail = new T.SphereGeometry(1, 10, 8);
 const sphere = new T.SphereGeometry(1, 16, 12);
 const capsule = new T.CapsuleGeometry(1, 2, 5, 14);
 const mug = new T.CylinderGeometry(0.5, 0.45, 1, 16);
@@ -28,12 +29,23 @@ function part(parent, shape, color, x, y, z, w, h, d) {
   const mesh = new T.Mesh(shape, materials.get(color));
   mesh.position.set(x, y, z);
   mesh.scale.set(w, h, d);
-  mesh.castShadow = true;
+  mesh.castShadow =
+    shape === capsule || (shape === sphere && w > 0.28 && h > 0.12);
   parent.add(mesh);
   return mesh;
 }
 function oval(parent, color, x, y, z, w, h = w, d = w) {
-  return part(parent, sphere, color, x, y, z, w, h, d);
+  return part(
+    parent,
+    Math.max(w, h, d) < 0.17 ? detail : sphere,
+    color,
+    x,
+    y,
+    z,
+    w,
+    h,
+    d,
+  );
 }
 function pivot(parent, x, y, z = 0) {
   const group = new T.Group();
@@ -230,7 +242,6 @@ export function createCharacterModel(color, index, { name = "" } = {}) {
     return arm;
   });
   const prop = box(0, 0, 0, 1, 1, 1, 0xffffff, model);
-  prop.castShadow = true;
   const block = prop.geometry;
   const grip = part(prop, handle, 0xffffff, 0, 0, -0.5, 1, 1, 1);
   grip.rotation.y = Math.PI / 2;

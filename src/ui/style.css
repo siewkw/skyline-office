@@ -314,7 +314,8 @@ body {
   font-size: 11px;
   font-weight: 600;
   pointer-events: none;
-  transform: translate(-50%, -100%);
+  left: 0;
+  top: 0;
   white-space: nowrap;
   padding: 3px 8px;
   border-radius: 7px;
@@ -772,4 +773,22 @@ body {
 }
 body:has(.sheet.decision, .sheet.signing) .context [data-action^="view-"] {
   display: none;
+}
+.fps {
+  position: fixed;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #142838ef;
+  font: 11px monospace;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 100;
+}
+@media (max-width: 699px) {
+  .fps {
+    top: 124px;
+  }
 }

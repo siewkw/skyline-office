@@ -2,36 +2,71 @@ import { walkTo, sit } from "../characters/life";
 import { seats, targets } from "../furniture/seats";
 import { people } from "../characters/people";
 import * as T from "three";
-import { scene } from "../scene/world";
+import { updateBatches } from "../characters/batches";
+import { level } from "../scene/quality";
+import { scaleRain } from "../scene/atmosphere";
+import { scene, sun } from "../scene/world";
 import { player } from "../characters/people";
 export const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 180);
-export const renderer = new T.WebGLRenderer({ antialias: true });
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFShadowMap;
-document.body.append(renderer.domElement);
-const canvas = renderer.domElement;
-canvas.className = "world";
-let size, narrow;
+export let renderer;
+let canvas, size, narrow, applied, onOpen;
+export const viewport = { width: 0, height: 0 };
+function configure() {
+  const high = level === "high";
+  const resolution = level === "low" ? 512 : 1024;
+  if (!renderer || high !== (applied === "high")) {
+    // MSAA is immutable for the lifetime of a WebGL context.
+    const previous = renderer;
+    renderer = new T.WebGLRenderer({ antialias: high });
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.type = T.PCFShadowMap;
+    canvas = renderer.domElement;
+    canvas.className = "world";
+    if (previous) {
+      previous.domElement.replaceWith(canvas);
+      previous.dispose();
+      previous.forceContextLoss();
+    } else document.body.append(canvas);
+    canvas.onwheel = zoom;
+    if (onOpen) controls(onOpen);
+  }
+  renderer.shadowMap.needsUpdate = true;
+  sun.shadow.dispose();
+  sun.shadow.map = null;
+  sun.shadow.mapSize.set(resolution, resolution);
+  scaleRain(high ? 1 : level === "medium" ? 0.65 : 0.35);
+  applied = level;
+  resize();
+}
 function resize() {
   const { clientWidth: width, clientHeight: height } = document.documentElement;
-  if (narrow !== (width < 700)) {
+  viewport.width = width;
+  viewport.height = height;
+  if (narrow !== width < 700) {
     narrow = width < 700;
     size = narrow ? 28 : 21;
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
-  renderer.setSize(width, height, false);
+  const ratio = Math.min(devicePixelRatio, narrow || level === "low" ? 1 : 1.5);
+  if (
+    renderer.getPixelRatio() !== ratio ||
+    canvas.width !== Math.floor(width * ratio) ||
+    canvas.height !== Math.floor(height * ratio)
+  )
+    renderer.setDrawingBufferSize(width, height, ratio);
   camera.top = size / 2;
   camera.bottom = -size / 2;
   camera.right = (camera.top * width) / height;
   camera.left = -camera.right;
   camera.updateProjectionMatrix();
 }
-resize();
-window.onresize = resize;
-canvas.onwheel = (e) => {
+window.onresize = () => {
+  if (renderer) resize();
+};
+function zoom(e) {
   size = T.MathUtils.clamp(size * Math.exp(e.deltaY * 0.001), 8, 42);
   resize();
-};
+}
 export const ring = new T.Mesh(
   new T.RingGeometry(0.35, 0.44, 32),
   new T.MeshBasicMaterial({ color: 0x00ffcc }),
@@ -41,6 +76,7 @@ scene.add(ring);
 ring.visible = false;
 export function ray(e) {
   const r = new T.Raycaster();
+  r.layers.enable(1);
   r.setFromCamera(
     new T.Vector2(
       (e.clientX / canvas.clientWidth) * 2 - 1,
@@ -64,12 +100,19 @@ export function walk(e) {
     return;
   walkTo(hit.x, hit.z);
 }
+const lastSun = new T.Vector3();
+const offset = new T.Vector3(19, 39, 48);
 export function draw() {
+  if (applied !== level) configure();
+  if (updateBatches() || !lastSun.equals(sun.position)) {
+    renderer.shadowMap.needsUpdate = true;
+    lastSun.copy(sun.position);
+  }
   const target = player.path[0];
   ring.visible = !!target;
   if (target)
     ring.position.set(target[0], player.seat?.sofa ? 0.86 : 0.05, target[1]);
-  camera.position.copy(player.p).add(new T.Vector3(19, 39, 48));
+  camera.position.copy(player.p).add(offset);
   camera.lookAt(player.p);
   renderer.render(scene, camera);
 }
@@ -94,6 +137,8 @@ function pick(e) {
   if (person) return { person };
 }
 export function controls(open) {
+  onOpen = open;
+  if (!canvas) return;
   function interact(e) {
     const hit = pick(e);
     if (hit?.person) return open("person", hit.person);

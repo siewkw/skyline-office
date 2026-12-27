@@ -3,7 +3,7 @@ import { phase, climate } from "../scene/atmosphere";
 import { queue, requestStatus, crisisTime } from "../game/decisions";
 import { updateScreens } from "./screens";
 import "./style.css";
-import { camera, controls } from "../controls/view";
+import { camera, controls, viewport } from "../controls/view";
 import { people, player } from "../characters/people";
 import {
   status,
@@ -128,9 +128,15 @@ const colors = counters.map((node) =>
   getComputedStyle(node.parentElement).getPropertyValue("--dot").trim(),
 );
 const tags = new Map();
+const totals = labels.map(() => 0);
+const v = player.p.clone();
+let skip = false;
 export function hud(dt) {
   sync(dt);
-  const totals = labels.map(() => 0);
+  for (const a of people) if (a.ttl > 0) a.ttl -= dt;
+  skip = !skip;
+  if (!skip) return;
+  totals.fill(0);
   for (const a of staff) totals[labels.indexOf(activity(a))]++;
   updateScreens(totals, colors, staff, people.length - staff.length - 1);
   counters.forEach((node, i) => {
@@ -152,29 +158,34 @@ export function hud(dt) {
       document.body.append(tag);
       tags.set(a, tag);
     }
-    const tag = tags.get(a),
-      v = a.p.clone();
-    const label = activity(a);
-    if (a.seat) tag.dataset.seatId = a.seat.id;
-    else delete tag.dataset.seatId;
-    if (tag.dataset.status !== label) {
-      tag.dataset.status = label;
-      tag.setAttribute("aria-label", a.name + ", " + label);
-    }
+    const tag = tags.get(a);
+    v.copy(a.p);
     v.y += 2.12;
     v.project(camera);
-    tag.hidden =
+    const hidden =
       !a.model.visible ||
       Math.abs(v.x) > 1 ||
       Math.abs(v.y) > 1 ||
       Math.abs(v.z) > 1;
-    if (!tag.hidden) {
-      tag.style.left = (v.x + 1) * 50 + "%";
-      tag.style.top = (1 - v.y) * 50 + "%";
+    if (tag.hidden !== hidden) tag.hidden = hidden;
+    if (hidden) continue;
+    const x = ((v.x + 1) * viewport.width) / 2,
+      y = ((1 - v.y) * viewport.height) / 2;
+    if (tag.x !== x || tag.y !== y) {
+      tag.x = x;
+      tag.y = y;
+      tag.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`;
+    }
+    const label = activity(a);
+    if (a.seat) {
+      if (tag.dataset.seatId !== a.seat.id) tag.dataset.seatId = a.seat.id;
+    } else if (tag.dataset.seatId) delete tag.dataset.seatId;
+    if (tag.dataset.status !== label) {
+      tag.dataset.status = label;
+      tag.setAttribute("aria-label", a.name + ", " + label);
     }
     if (a.ttl > 0) {
-      a.ttl -= dt;
-      tag.dataset.line = a.line;
-    } else delete tag.dataset.line;
+      if (tag.dataset.line !== a.line) tag.dataset.line = a.line;
+    } else if (tag.dataset.line) delete tag.dataset.line;
   }
 }

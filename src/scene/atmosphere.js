@@ -1,5 +1,5 @@
 import * as T from "three";
-import { scene, skyLight, sun, windowsMat, clusters, box, dark } from "./world";
+import { scene, skyLight, sun, windowsMat, box, dark } from "./world";
 export const climate = {
   hour: 9.5,
   weather: "clear",
@@ -48,15 +48,31 @@ const shade = new T.MeshStandardMaterial({
   color: 0xffdc95,
   emissive: 0xffaa44,
 });
+const pixels = new Uint8Array(32 * 32 * 4).fill(255);
+for (let i = 0; i < 1024; i++) {
+  const distance = Math.hypot((i % 32) - 15.5, Math.floor(i / 32) - 15.5) / 16;
+  pixels[i * 4 + 3] = 255 * Math.max(0, 1 - distance) ** 2;
+}
+const halo = new T.DataTexture(pixels, 32, 32);
+halo.magFilter = T.LinearFilter;
+halo.needsUpdate = true;
+const warmth = new T.SpriteMaterial({
+  map: halo,
+  color: 0xffb257,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+});
+const bulbShape = new T.CylinderGeometry(0.18, 0.34, 0.36, 12);
 export const lamps = [
   [-13, 1.6, -12, 0.91],
   [9, 2.2, 2, 0.67],
   [0, 2.1, -9.5, 1],
   [-9, 2.4, 2, 0],
 ].map(([x, y, z, b]) => {
-  const light = new T.PointLight(0xffb257, 0, 7);
+  const light = new T.Sprite(warmth);
+  light.scale.setScalar(2.7);
   light.position.set(x, y, z);
-  const bulb = new T.Mesh(new T.CylinderGeometry(0.18, 0.34, 0.36, 12), shade);
+  const bulb = new T.Mesh(bulbShape, shade);
   bulb.position.copy(light.position);
   box(x, (y + b) / 2, z, 0.055, y - b, 0.055, dark);
   box(x, b + 0.03, z, 0.41, 0.06, 0.41, dark);
@@ -86,7 +102,7 @@ for (let i = 0; i < 27; i++) {
 }
 scene.add(clouds);
 function rainLayer(glass) {
-  const count = glass ? 210 : 1600;
+  const count = glass ? 120 : 800;
   const geo = new T.BufferGeometry();
   const coords = new T.BufferAttribute(new Float32Array(count * 6), 3);
   geo.setAttribute("position", coords);
@@ -124,7 +140,7 @@ function rainLayer(glass) {
     lines.visible = wet > 0.01;
     if (!lines.visible) return;
     lines.material.opacity = wet * (glass ? 0.46 : 0.6);
-    const n = Math.floor(count * (0.35 + 0.65 * wet));
+    const n = Math.floor(count * rainScale * (0.35 + 0.65 * wet));
     geo.setDrawRange(0, n * 2);
     for (let i = 0; i < n; i++) {
       const d = drops[i],
@@ -141,6 +157,10 @@ function rainLayer(glass) {
     }
     coords.needsUpdate = true;
   };
+}
+export let rainScale = 1;
+export function scaleRain(scale) {
+  rainScale = scale;
 }
 const outside = rainLayer(false),
   glass = rainLayer(true);
@@ -199,10 +219,9 @@ export function updateAtmosphere(dt, thunder = () => {}) {
     .lerp(tint.set(0x202448), night)
     .lerp(tint.set(0x394863), wet * 0.8)
     .addScalar(flash);
-  scene.fog.color.copy(scene.background);
-  scene.fog.density = 0.003 + 0.009 * glow + 0.012 * wet;
-  skyLight.color.set(0xfffaff).lerp(tint.set(0x99acff), night);
-  skyLight.intensity = 1.46 - 0.59 * night - 0.22 * wet;
+
+  skyLight.color.set(0xfffaff).lerp(tint.set(0xd4dfff), night);
+  skyLight.intensity = 1.46 - 0.12 * night - 0.08 * wet + 0.24 * sunset;
   sun.position.set(
     -12 + 31 * (smooth(h, 10, 18) - smooth(h, 20, 24)),
     22 - 16 * sunset,
@@ -210,14 +229,20 @@ export function updateAtmosphere(dt, thunder = () => {}) {
   );
   sun.color
     .set(0xffedd1)
-    .lerp(tint.set(0xff9950), sunset)
-    .lerp(tint.set(0x94aaff), night);
+    .lerp(tint.set(0xffd5ae), sunset)
+    .lerp(tint.set(0xc1d3ff), night);
   sun.intensity =
-    2.55 * (1 - 0.79 * night) * (1 - 0.22 * cover - 0.5 * wet) + flash * 3;
-  windowsMat.color.set(0xc2dfeb).lerp(tint.set(0xc07932), glow);
-  windowsMat.emissiveIntensity = glow * 0.88;
-  clusters.emissiveIntensity = glow * 2;
+    2.55 * (1 - 0.42 * night) * (1 - 0.08 * cover - 0.12 * wet) + flash * 0.3;
+  windowsMat.color
+    .set(0xffffff)
+    .lerp(tint.set(0x7885b0), night)
+    .lerp(tint.set(0xffbc99), sunset);
+  windowsMat.emissiveIntensity = glow * 2;
+  warmth.opacity = glow * 0.74;
   shade.emissiveIntensity = glow * 1.7;
-  for (const light of lamps) light.intensity = glow * 10;
+  for (const light of lamps) {
+    light.intensity = warmth.opacity;
+    light.visible = glow > 0;
+  }
 }
 updateAtmosphere(0);

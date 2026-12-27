@@ -124,12 +124,18 @@ export function soundscape(staff, w) {
   if (!ctx || audio.muted || ctx.state !== "running") return;
   const t = ctx.currentTime;
   next = Math.max(t + 0.008, next);
-  while (next < t + 0.14) {
+  while (next < t + 0.2) {
     music(next);
     next += 30 / 72;
   }
-  const workers = staff.filter((a) => a.state === "work").length;
-  const present = staff.filter((a) => a.state !== "home").length;
+  let workers = 0,
+    present = 0,
+    brewing = false;
+  for (const a of staff) {
+    if (a.state === "work") workers++;
+    if (a.state !== "home") present++;
+    if (a.state === "coffee" || a.state === "brew") brewing = true;
+  }
   voices.setTargetAtTime(
     0.002 * present * (0.75 + 0.25 * Math.sin(t * 2)),
     t,
@@ -140,7 +146,7 @@ export function soundscape(staff, w) {
     tap(t, 1300 + Math.random() * 1100, 0.035, 0.047);
     key = t + (0.5 + Math.random() * 3) / workers;
   }
-  if (t > coffee && staff.some((a) => ["coffee", "brew"].includes(a.state))) {
+  if (t > coffee && brewing) {
     tap(t, 3100, 0.056, 2, 0.28);
     for (let i = 0; i < 6; i++) tap(t + 0.13 * i, 470, 0.044, 0.16);
     coffee = t + 7;

@@ -1,3 +1,4 @@
+import { quality, choices as qualities, setQuality } from "../scene/quality";
 import {
   climate,
   phase,
@@ -191,6 +192,7 @@ function cozy() {
   return `<div class="clock">${clock()}</div>
  <h3>Lo-fi & office sounds</h3>
  <div class="mix">${button("mute", audio.muted ? "Unmute" : "Mute")}<input aria-label="Volume" type="range" min="0" max="100" value="${volume}"><output>${volume}%</output></div>
+ <h3>Quality</h3>${choices("quality", qualities, quality)}
  <h3>Time of day</h3>${choices("time", ["auto", "Morning", "Afternoon", "Sunset", "Night"], climate.autoTime ? "auto" : phase())}
  <h3>Weather</h3>${choices("weather", ["auto", ...weathers], climate.autoWeather ? "auto" : climate.weather)}
  <footer><small>${progress.status}</small>${confirming ? button("resetYes", "Confirm reset?", true) + button("cancel", "Cancel") : button("reset", "Reset progress")}</footer>`;
@@ -310,6 +312,7 @@ export function action(key) {
     if (cmd === "time")
       index === "auto" ? setAutoCycle(true) : setTimeOfDay(index);
     if (cmd === "weather") setWeather(index);
+    if (cmd === "quality") setQuality(index);
     if (key === "resetYes" && confirming) {
       sim.stand();
       progress.reset();

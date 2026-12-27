@@ -1,3 +1,4 @@
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
 import { obstacle } from "../characters/path";
 export const scene = new T.Scene(),
@@ -6,7 +7,7 @@ export const scene = new T.Scene(),
   wood = 0xcb8756,
   blue = 0x187c86;
 scene.background = new T.Color(0xbfe2f5);
-scene.fog = new T.FogExp2(0xcceaff, 0.003);
+
 const cube = new T.BoxGeometry(),
   materials = new Map();
 export function box(x, y, z, w, h, d, c, parent = scene) {
@@ -92,33 +93,76 @@ wall(-17, 0, 0.08, 22, 4);
 wall(17, 0, 0.08, 22, 1);
 wall(-9, 11, 16, 0.08, 0.6);
 wall(9, 11, 16, 0.08, 0.6);
-export const windowsMat = new T.MeshStandardMaterial({
-    color: 0xc2dfeb,
+// One atlas tile per tower. The roof samples the blank bottom row.
+function skyline() {
+  const width = 16 * 32,
+    height = 8 * 224;
+  const facade = new Uint8Array(width * height * 4);
+  const emission = new Uint8Array(facade.length);
+  const towers = [];
+  for (let i = 0; i < 180; i++) {
+    const x = ((i % 20) - 10) * 5,
+      z = (Math.floor(i / 20) - 5) * 6;
+    if (Math.abs(x) < 21 && z > -16) continue;
+    if (z === -18 && x >= -19 && x <= -3) continue;
+    const h = 4 + Math.random() * 22;
+    const left = (towers.length % 16) * 32;
+    const bottom = Math.floor(towers.length / 16) * 224;
+    const wall = [0x89adc9, 0x7095b6, 0xa7c4d6][i % 3];
+    for (let row = 0; row < 224; row++) {
+      const y = row / 8;
+      const strip = y >= 0.875 && (y - 0.875) % 1.4 < 0.25;
+      const below = h - y - 0.75;
+      for (let col = 0; col < 32; col++) {
+        const lit =
+          i % 3 &&
+          below >= 0 &&
+          below < 5 &&
+          below % 1.4 < 0.49 &&
+          Math.abs(col - (i % 4) * 8 - 4) < 3;
+        const c = lit || strip ? 0xc2dfeb : wall;
+        const j = ((bottom + row) * width + left + col) * 4;
+        facade[j] = c >> 16;
+        facade[j + 1] = c >> 8;
+        facade[j + 2] = c;
+        emission[j] =
+          emission[j + 1] =
+          emission[j + 2] =
+            lit ? 255 : strip ? 105 : 0;
+        emission[j + 3] = facade[j + 3] = 255;
+      }
+    }
+    const tower = new T.BoxGeometry(4, h, 4).translate(x, h / 2 - 20, z);
+    const { uv, normal } = tower.attributes;
+    for (let j = 0; j < uv.count; j++) {
+      const v = normal.getY(j) ? 0 : uv.getY(j) * h * 8;
+      uv.setXY(
+        j,
+        (left + 0.5 + 31 * uv.getX(j)) / width,
+        (bottom + 0.5 + v) / height,
+      );
+    }
+    towers.push(tower);
+  }
+  function texture(data) {
+    const map = new T.DataTexture(data, width, height);
+    map.generateMipmaps = true;
+    map.minFilter = T.LinearMipmapLinearFilter;
+    map.magFilter = T.LinearFilter;
+    map.needsUpdate = true;
+    return map;
+  }
+  const material = new T.MeshStandardMaterial({
+    map: texture(facade),
+    emissiveMap: texture(emission),
     emissive: 0xffac46,
     emissiveIntensity: 0,
-  }),
-  clusters = windowsMat.clone();
-for (let i = 0; i < 180; i++) {
-  let x = ((i % 20) - 10) * 5,
-    z = (Math.floor(i / 20) - 5) * 6;
-  if (Math.abs(x) < 21 && z > -16) continue;
-  if (z === -18 && x >= -19 && x <= -3) continue;
-  let h = 4 + Math.random() * 22;
-  box(x, h / 2 - 20, z, 4, h, 4, [0x89adc9, 0x7095b6, 0xa7c4d6][i % 3]);
-  for (let j = 1; j < h; j += 1.4)
-    box(x, j - 20, z, 4.04, 0.25, 4.04, windowsMat);
-  if (i % 3)
-    for (let k = 0; k < 4; k++)
-      box(
-        x + (i % 4) - 1.5,
-        h - 21 - k * 1.4,
-        z + 2.04,
-        0.74,
-        0.49,
-        0.06,
-        clusters,
-      );
+  });
+  material.map.colorSpace = T.SRGBColorSpace;
+  scene.add(new T.Mesh(mergeGeometries(towers), material));
+  return material;
 }
+export const windowsMat = skyline();
 wall(-5, -7, 0.08, 8);
 wall(-12, -3, 10, 0.08);
 wall(6, -7.5, 0.08, 7);

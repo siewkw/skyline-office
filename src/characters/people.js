@@ -58,6 +58,9 @@ export const team = desks.map(([x, z], i) =>
     [0xd75338, 0x19848c, 0xeaac2e, 0x7062ba][i % 4],
   ),
 );
+const seatedStates = ["work", "meeting", "relax", "sit", "office"];
+const animatedStates = ["present", "play", "mop"];
+const carryingStates = ["papers", "mop", "empty", "play"];
 export function tick(dt, t) {
   for (const a of people) {
     if (a.path.length) {
@@ -80,29 +83,27 @@ export function tick(dt, t) {
       if (a !== player || a.seat) a.model.rotation.y = a.angle;
     } else a.wait -= dt;
 
-    const seated = ["work", "meeting", "relax", "sit", "office"].includes(
-      a.state,
-    );
+    const seated = seatedStates.includes(a.state);
     // The underside of the seated legs is about 0.32 above the model origin.
     a.p.y = seated ? (a.seat?.height ?? 0.575) - 0.32 : 0;
     const coffee = (a.cup -= dt) > 0 || a.state === "coffee";
     const stride = a.path.length ? Math.sin(t * 12) : 0;
-    a.legs.forEach((leg, i) => {
+    for (let i = 0; i < 2; i++) {
+      const leg = a.legs[i];
+      const arm = a.arms[i];
       leg.rotation.x = seated ? -1.43 : (i ? -1 : 1) * stride * 0.56;
-    });
-    a.arms.forEach((arm, i) => {
+
       arm.rotation.z = 0;
       arm.rotation.x = a.path.length
         ? (i ? 1 : -1) * stride * 0.44
-        : ["present", "play", "mop"].includes(a.state)
+        : animatedStates.includes(a.state)
           ? -1 + 0.5 * Math.sin(t * 5)
           : seated
             ? -0.8
             : 0;
-    });
+    }
     if ((a.wave -= dt) > 0) {
-      const left =
-        coffee || ["papers", "mop", "empty", "play"].includes(a.state);
+      const left = coffee || carryingStates.includes(a.state);
       const arm = a.arms[left ? 0 : 1];
       arm.rotation.z = left ? -0.55 : 0.55;
       arm.rotation.x = -2.5 + 0.35 * Math.sin(t * 10);
@@ -114,8 +115,7 @@ export function tick(dt, t) {
         a.model.rotation.y = Math.atan2(player.p.x - a.p.x, player.p.z - a.p.z);
       else if (a.state !== "walk") a.model.rotation.y = a.angle;
     }
-    a.prop.visible =
-      coffee || ["play", "mop", "papers", "empty"].includes(a.state);
+    a.prop.visible = coffee || carryingStates.includes(a.state);
     if (coffee) a.prop.scale.set(0.2, 0.24, 0.2);
     else if (a.state === "papers") a.prop.scale.set(0.4, 0.06, 0.48);
     else if (a.state === "play") a.prop.scale.set(0.33, 0.33, 0.08);

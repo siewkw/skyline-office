@@ -20,7 +20,7 @@ const cleaners = [
 ];
 for (const c of cleaners) {
   c.prop.scale.set(0.06, 1.55, 0.06);
-  box(0, -0.48, 0, 9, 0.08, 3, blue, c.prop).castShadow = true;
+  box(0, -0.48, 0, 9, 0.08, 3, blue, c.prop);
 }
 export function say(a, line) {
   a.line = line;
@@ -227,9 +227,10 @@ export const offDuty = (a) =>
   a.state === "home" || (a.state === "walk" && a.next === "home");
 export const evening = () => climate.hour >= 19.5 || climate.hour < 5.5;
 let departure = 0;
+const shiftTeam = team.slice(2);
 export function shifts(dt) {
   departure -= dt;
-  for (const a of team.slice(2)) {
+  for (const a of shiftTeam) {
     if (offDuty(a)) {
       a.model.visible = a.state !== "home";
       if (climate.hour >= 7 && climate.hour < 19.5) {
@@ -248,6 +249,8 @@ export function shifts(dt) {
     }
   }
 }
+const support = [host, ...cleaners];
+const roaming = [...team, secretary, ...cleaners];
 export function life(dt, t) {
   shifts(dt);
   visits(dt);
@@ -255,13 +258,13 @@ export function life(dt, t) {
   meetings(dt);
   pairs(dt, t);
   decisions(dt);
-  for (const a of [host, ...cleaners]) {
+  for (const a of support) {
     if (a.state === "priority" && a.wait <= 0) {
       a.task = null;
       resume(a);
     }
   }
-  for (const a of [...team, secretary, ...cleaners]) {
+  for (const a of roaming) {
     if (!free(a) || a.state === "walk" || a.wait > 0) continue;
     a.task = null;
     if (cleaners.includes(a)) {

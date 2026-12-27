@@ -169,25 +169,34 @@ for (const [x, z] of [
   target(x, 1.94, z, 3.56, 1.93, 0.16);
 target(11.5, 2, -10.7, 5, 2.4, 0.16);
 // Batch repeated geometry to keep draw calls low
-const batches = new Map();
+const casters = new Map(),
+  details = new Map();
 for (const mesh of [...scene.children]) {
   if (
     !mesh.isMesh ||
+    mesh.isInstancedMesh ||
     mesh.geometry.type !== "BoxGeometry" ||
     mesh.material.transparent
   )
     continue;
   mesh.updateMatrix();
+  const { x, y, z } = mesh.scale;
+  const batches =
+    mesh.position.y > 0.04 && Math.max(x * y, y * z, x * z) >= 0.35
+      ? casters
+      : details;
   if (!batches.has(mesh.material)) batches.set(mesh.material, []);
   batches.get(mesh.material).push(mesh.matrix);
   scene.remove(mesh);
 }
-for (const [mat, list] of batches) {
-  const batch = new T.InstancedMesh(new T.BoxGeometry(), mat, list.length);
-  list.forEach((m, i) => batch.setMatrixAt(i, m));
-  batch.receiveShadow = batch.castShadow = true;
-  scene.add(batch);
-}
+for (const batches of [casters, details])
+  for (const [mat, list] of batches) {
+    const batch = new T.InstancedMesh(new T.BoxGeometry(), mat, list.length);
+    list.forEach((m, i) => batch.setMatrixAt(i, m));
+    batch.receiveShadow = true;
+    batch.castShadow = batches === casters;
+    scene.add(batch);
+  }
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, {
   left: -22,
@@ -196,6 +205,6 @@ Object.assign(sun.shadow.camera, {
   bottom: -22,
   far: 65,
 });
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.normalBias = 0.025;
 export const ball = box(-10, 1, 8.4, 0.13, 0.13, 0.13, gold);

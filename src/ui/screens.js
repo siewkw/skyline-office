@@ -53,11 +53,15 @@ function panel(x, z, title) {
 const staffPanel = panel(-14, -2.8, "STAFF  /  LIVE");
 const taskPanel = panel(-9.8, -2.8, "FLOOR  /  ACTIVITY");
 const reception = panel(1, 4.94, "WELCOME  /  38");
+const taskStates = ["work", "meeting", "walk", "coffee"];
+const tasks = taskStates.map(() => 0);
 let last = "";
 export function updateScreens(totals, colors, staff, guests) {
-  const tasks = ["work", "meeting", "walk", "coffee"].map(
-    (state) => staff.filter((a) => a.state === state).length,
-  );
+  tasks.fill(0);
+  for (const actor of staff) {
+    const index = taskStates.indexOf(actor.state);
+    if (index >= 0) tasks[index]++;
+  }
   const key = [...totals, ...tasks, guests, ...Object.values(score)].join();
   if (last === key) return;
   last = key;

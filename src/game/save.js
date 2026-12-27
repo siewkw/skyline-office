@@ -1,3 +1,4 @@
+import { quality, setQuality } from "../scene/quality";
 import {
   score,
   done,
@@ -22,6 +23,7 @@ export function serialize() {
     used: [...used],
     atmosphere: { ...climate },
     volume: audio.volume,
+    quality,
   };
 }
 const defaults = serialize();
@@ -60,6 +62,7 @@ function apply(d) {
   restoreRewards(d);
   restoreDeck(d.used);
   for (const k of Object.keys(climate)) climate[k] = d.atmosphere[k];
+  setQuality(d.quality);
   syncClimate();
   mute(true);
   setVolume(d.volume);
@@ -85,6 +88,7 @@ function fingerprint() {
     climate.weather,
     climate.autoTime ? "" : climate.hour,
     audio.volume,
+    quality,
   ].join("/");
 }
 export function save(storage) {

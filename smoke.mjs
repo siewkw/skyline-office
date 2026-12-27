@@ -353,6 +353,21 @@ try {
       delete this[k];
     },
   };
+  const graphics = await server.ssrLoadModule("/src/scene/quality.js");
+  assert.equal(world.scene.fog, null);
+  assert(lamps.every((lamp) => lamp.isSprite && !lamp.isLight));
+  assert.equal(graphics.level, "high");
+  for (let i = 0; i < 5; i++) graphics.sample(35, 0.5);
+  assert.equal(graphics.level, "high");
+  graphics.sample(35, 0.5);
+  assert.equal(graphics.level, "medium");
+  graphics.sample(60, 19);
+  assert.equal(graphics.level, "medium");
+  graphics.sample(60, 1);
+  assert.equal(graphics.level, "high");
+  graphics.setQuality("low");
+  graphics.sample(60, 30);
+  assert.equal(graphics.level, "low");
   score.budget = 12345;
   const snapshot = progress.serialize();
   progress.save(storage);
@@ -366,6 +381,12 @@ try {
   assert(progress.restore(storage));
   assert.deepEqual(progress.serialize(), snapshot);
   assert(music.audio.muted);
+  assert.equal(graphics.quality, "low");
+  const legacy = JSON.parse(raw);
+  delete legacy.quality;
+  storage[progress.key] = JSON.stringify(legacy);
+  assert(progress.restore(storage));
+  assert.deepEqual(progress.serialize(), { ...snapshot, quality: "auto" });
   progress.reset(storage);
   sim.endMeeting();
   setTimeOfDay(22);

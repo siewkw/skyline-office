@@ -1,3 +1,4 @@
+import { sample, resetSamples, level } from "./scene/quality";
 import { restore, autosave, save } from "./game/save";
 import { updateAtmosphere, climate } from "./scene/atmosphere";
 import { soundscape, thunder, mute } from "./audio/soundscape";
@@ -9,9 +10,6 @@ import { tick } from "./characters/people";
 import { draw, renderer } from "./controls/view";
 if (!new URLSearchParams(location.search).has("fresh")) restore();
 window.addEventListener("pagehide", () => save());
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) save();
-});
 window.addEventListener(
   "click",
   (e) => {
@@ -19,8 +17,22 @@ window.addEventListener(
   },
   { once: true, capture: true },
 );
-let last = performance.now();
-renderer.setAnimationLoop((ms) => {
+const stats = document.createElement("div");
+stats.className = "fps";
+stats.hidden = !new URLSearchParams(location.search).has("fps");
+document.body.append(stats);
+window.addEventListener("keydown", (e) => {
+  if (
+    !e.repeat &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    (e.key.toLowerCase() === "f" || e.key === "`")
+  )
+    stats.hidden = !stats.hidden;
+});
+let last, start, frames, request;
+function frame(ms) {
   const dt = Math.max(0, Math.min(0.1, (ms - last) / 1000));
   last = ms;
   updateAtmosphere(dt, thunder);
@@ -30,4 +42,28 @@ renderer.setAnimationLoop((ms) => {
   autosave(dt);
   draw();
   hud(dt);
+  frames++;
+  const seconds = (ms - start) / 1000;
+  if (seconds >= 0.5) {
+    const fps = frames / seconds;
+    const { calls, triangles } = renderer.info.render;
+    stats.textContent = `${fps.toFixed(1)} FPS · ${calls} calls · ${triangles} tris · ${level}`;
+    sample(fps, seconds);
+    start = ms;
+    frames = 0;
+  }
+  request = requestAnimationFrame(frame);
+}
+function visibility() {
+  cancelAnimationFrame(request);
+  if (document.hidden) return;
+  resetSamples();
+  frames = 0;
+  start = last = performance.now();
+  request = requestAnimationFrame(frame);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) save();
+  visibility();
 });
+visibility();
