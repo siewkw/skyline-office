@@ -51,8 +51,9 @@ export function transitionToFloor(id, options = {}) {
       cup: 0,
     });
     player.prop.visible = false;
-    player.p.set(next.spawn.x, 0, next.spawn.z);
-    player.model.rotation.y = 0;
+    const spawn = options.spawn ?? options.portal?.spawn ?? next.spawn;
+    player.p.set(spawn.x, 0, spawn.z);
+    player.angle = player.model.rotation.y = spawn.yaw ?? 0;
     cooldown = 1;
     armed = false;
   }
@@ -67,7 +68,7 @@ export function updateFloor(dt, t, ctx = {}) {
   active.update(dt, t, ctx);
   cooldown = Math.max(0, cooldown - dt);
   const distance = (p) => Math.hypot(player.p.x - p.x, player.p.z - p.z);
-  if (active.portals.every((p) => distance(p) > p.exitRadius)) armed = true;
+  if (active.portals.every((p) => distance(p) >= p.exitRadius)) armed = true;
   if (!armed || cooldown) return;
   return active.portals.find((p) => distance(p) <= p.radius);
 }

@@ -1,6 +1,33 @@
 // Keep releases newest first and increment the version for each update.
 export const releases = [
   {
+    version: "3",
+    date: "28 December 2026",
+    title: "Welcome Home",
+    items: [
+      {
+        icon: "🏡",
+        title: "Your Modern Luxury Villa",
+        detail: "Walk through the Floor 38 office entrance anytime to head home.",
+      },
+      {
+        icon: "🌿",
+        title: "Take a look around",
+        detail: "Explore the grand living room, marble kitchen, master bedroom and private study, then relax in the spa nook or by the terrace plunge pool.",
+      },
+      {
+        icon: "🛋️",
+        title: "Put your feet up",
+        detail: "Click the sofa, dining chairs, desk chair or poolside loungers to sit and unwind.",
+      },
+      {
+        icon: "🌙",
+        title: "A quieter view",
+        detail: "Enjoy a clean screen and soft sounds at home as the same KL weather and sky follow you from day to night.",
+      },
+    ],
+  },
+  {
     version: "2",
     date: "28 December 2026",
     title: "Take your time at Skyline",

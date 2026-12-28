@@ -14,14 +14,18 @@ for (const { version, date, title, items } of releases) {
   }
 }
 const latest = releases[0].version;
-assert.equal(latest, "2");
+assert.equal(latest, "3");
+assert.deepEqual(releases.slice(0, 3).map((r) => r.version), ["3", "2", "1"]);
+assert.equal(releases[0].title, "Welcome Home");
+assert.equal(releases[0].items.length, 4);
+assert.match(releases[0].items[0].detail, /Floor 38/);
 assert.equal(releases[0].date, "28 December 2026");
-assert.equal(releases[0].items.length, 8);
-assert.match(releases[0].items[0].detail, /clock.*slower/i);
-assert.match(releases[0].items[1].detail, /End Meeting/);
-assert.match(releases[0].items[2].detail, /night.*Closed.*seat/);
+assert.equal(releases[1].items.length, 8);
+assert.match(releases[1].items[0].detail, /clock.*slower/i);
+assert.match(releases[1].items[1].detail, /End Meeting/);
+assert.match(releases[1].items[2].detail, /night.*Closed.*seat/);
 for (const [i, pattern] of [/midday.*6 PM/, /mute/, /rain.*sunset/, /chatter/, /CEO desk/].entries()) {
-  const item = releases[0].items[i + 3];
+  const item = releases[1].items[i + 3];
   assert.match(item.title + item.detail, pattern);
 }
 assert(shouldShowWhatsNew(null));
@@ -1005,9 +1009,11 @@ try {
   );
   floors.registerFloor(office);
   floors.registerFloor(cafe);
+  const { villa } = await server.ssrLoadModule("/src/floors/villa.js");
+  const home = floors.registerFloor(villa);
   assert.deepEqual(
     floors.listFloors().map((f) => f.number),
-    [38, 39],
+    [38, 39, "Home"],
   );
   assert(floors.transitionToFloor("office"));
   assert(!floors.transitionToFloor("unknown"));
@@ -1029,6 +1035,7 @@ try {
     assert(
       Math.hypot(player.p.x - back.x, player.p.z - back.z) > back.exitRadius,
     );
+    if (to === hq) assert.deepEqual(player.p.toArray(), [1.5, 0, 2.25]);
     assert(!player.path.length && !player.seat);
   };
   setTimeOfDay(19.99);
@@ -1126,6 +1133,76 @@ try {
   assert.equal(world.scene.children.length, sceneCount);
   assert.equal(picking.seats, seats);
   assert.equal(picking.targets, targets);
+  const entrance = hq.portals.find((p) => p.to === "villa");
+  assert(entrance.silent);
+  assert.deepEqual(
+    [entrance.x, entrance.z, entrance.radius, entrance.exitRadius],
+    [0, 10.35, 0.72, 1.75],
+  );
+  const door = hq.interactables.find((m) => m.userData.portal === entrance);
+  assert(!door.parent && !door.material.visible);
+  assert.equal(door.position.z, 10.6);
+  hq.group.traverse((m) => {
+    if (m.isMesh && m.material.map) {
+      const pos = m.getWorldPosition(new Vector3());
+      assert(Math.abs(pos.x) > 1.2 || Math.abs(pos.z - 11) > 1);
+    }
+  });
+  assert.deepEqual(home.actors, [player]);
+  const leave = home.portals[0];
+  assert.equal(leave.to, "office");
+  assert(home.interactables.some((m) => m.userData.portal === leave));
+  function crossDoor(portal, destination, z) {
+    sim.walkTo(portal.x, portal.z);
+    finishWalk(player);
+    assert.equal(floors.updateFloor(1, 1), portal);
+    assert(floors.transitionToFloor(portal.to, { portal }));
+    assert.deepEqual(player.p.toArray(), [0, 0, z]);
+    assert.equal(player.model.rotation.y, Math.PI);
+    assert.deepEqual(
+      floors.listFloors().filter((f) => f.group.visible),
+      [destination],
+    );
+    for (let i = 0; i < 25; i++) assert(!floors.updateFloor(0.05, i / 20));
+  }
+  floors.updateFloor(0.05, 0);
+  crossDoor(entrance, home, 8.4);
+  for (const [x, z] of [
+    [-8, 3.5],
+    [5, 5],
+    [12, 3],
+    [-10, -5],
+    [1, -6],
+    [-5, -13],
+    [4.75, -13],
+    [-9, -13],
+  ])
+    assert.deepEqual(route(player.p, x, z)[0], [x, z]);
+  for (const [kind, count] of Object.entries({
+    sofa: 3,
+    dining: 4,
+    stool: 3,
+    study: 1,
+    lounger: 2,
+    bed: 2,
+  }))
+    assert.equal(home.seats.filter((s) => s.id.startsWith(kind)).length, count);
+  for (const seat of home.seats) {
+    assert(home.interactables.some((m) => m.userData.seatId === seat.id));
+    assert.deepEqual(route(player.p, seat.x, seat.approach, true)[0], [
+      seat.x,
+      seat.approach,
+    ]);
+    sim.sit(seat);
+    finishWalk(player);
+    assert.equal(player.state, "sit");
+    assert.deepEqual([player.p.x, player.p.z], [seat.x, seat.z]);
+    sim.stand();
+    finishWalk(player);
+    assert.equal(player.state, "idle");
+    assert(Math.hypot(player.p.x - seat.x, player.p.z - seat.z) >= 0.75);
+  }
+  crossDoor(leave, hq, 8.6);
   console.log(
     "Floor registry, round trips, cafe orders, seats and guests passed",
   );
@@ -1138,7 +1215,7 @@ try {
   } finally {
     delete globalThis.location;
   }
-  console.log("Clock speeds, manual meetings, cafe hours and What's New v2 passed");
+  console.log("Clock speeds, manual meetings, cafe hours, villa and What's New v3 passed");
 } finally {
   await server.close();
 }

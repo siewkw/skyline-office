@@ -387,7 +387,7 @@ export function clearTerrace() {
 export function stand() {
   const s = player.seat;
   if (s?.sofa) walkTo(s.x, s.approach);
-  else if (s) walkTo(s.x, s.z - Math.cos(s.angle));
+  else if (s) walkTo(s.x - Math.sin(s.angle), s.z - Math.cos(s.angle));
   else walkTo(player.p.x, player.p.z);
 }
 export function sit(s) {
@@ -398,10 +398,11 @@ export function sit(s) {
   if (meeting) meeting.joined = false;
   player.go(s.x, s.approach, "sit", Infinity, s.angle);
   player.seat = s;
+  if (s.sofa) player.path.unshift([s.x, s.z]);
+  if (s.villa || s.cafe) return;
   if (s.z === -10)
     staff.filter((a) => visiting(a)?.spot === s.x).forEach(interruptVisit);
-  if (s.sofa) player.path.unshift([s.x, s.z]);
-  if (s.cafe) return;
+
   const owner =
     staff[desks.findIndex(([x, z]) => x === s.x && z === s.z)] ||
     (s.x === -3 && s.z === 0 ? secretary : null);

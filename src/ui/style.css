@@ -1217,3 +1217,51 @@ body.photo canvas.world {
   background: white;
   color: #102237;
 }
+
+.brand b {
+  width: auto;
+  min-width: 1.5em;
+  padding-inline: 8px;
+  box-sizing: border-box;
+  border-radius: 999px;
+}
+.hud[data-floor="villa"] :is(.stats, .dock, .toast, [data-action="inbox"], [data-action="goals"]) {
+  display: none;
+}
+.hud[data-floor="villa"] .brand {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  max-width: none;
+}
+.hud[data-floor="villa"] .brand :is(section, strong, small) {
+  display: block;
+  width: auto;
+  white-space: nowrap;
+}
+.hud[data-floor="villa"] .brand small {
+  font-size: 12px;
+  line-height: 16px;
+}
+.hud[data-floor="villa"] :is(.tools, .context) button {
+  min-width: 44px;
+  min-height: 44px;
+  font-family: var(--hig-font);
+}
+@media (max-width: 520px) {
+  .hud[data-floor="villa"] .tools {
+    right: 8px;
+    gap: 8px;
+  }
+  .hud[data-floor="villa"] .brand {
+    left: 8px;
+  }
+  .hud[data-floor="villa"] .brand small:before {
+    content: none;
+  }
+}
+@media (max-width: 343px) {
+  .hud[data-floor="villa"] .tools {
+    top: 72px;
+  }
+}

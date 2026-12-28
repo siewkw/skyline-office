@@ -22,7 +22,7 @@ import {
   delivery,
 } from "../characters/life";
 import { trend, score, money, goals, done, notices } from "../game/rewards";
-import { selectedPerson, action, open, refresh, button } from "./panels";
+import { clock, selectedPerson, action, open, refresh, button } from "./panels";
 const icons = [
   "M3 20v-2q0-5 6-5t6 5v2 M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7 M16 4q6 3 0 6 M17 13q5 1 4 7",
   "M5 21V3h12v18M2 21h19M9 12h12m-4-4 4 4-4 4",
@@ -71,7 +71,7 @@ const info = ui.querySelector("small"),
   toast = ui.querySelector(".toast");
 let timer = 0,
   update = 0;
-function sync(dt) {
+function sync(dt, floor) {
   if (!ui.inert) timer -= dt;
   update -= dt;
   if (update > 0) return;
@@ -101,7 +101,7 @@ function sync(dt) {
     "Morale " + score.morale,
     "Focus " + score.focus,
     "Rep " + score.reputation,
-    "Budget " + money(score.budget, getActiveFloor().id === "office"),
+    "Budget " + money(score.budget, floor.id === "office"),
   ];
   ui.querySelectorAll(".scores button").forEach((el, i) => {
     const value = values[i] + " " + trend(el.dataset.stat);
@@ -109,8 +109,8 @@ function sync(dt) {
   });
   const r = queue.find((q) => q.called) || queue.find((q) => q.snooze <= 0);
   const actions =
-    getActiveFloor().id !== "office"
-      ? (meeting ? button("end", "End Meeting") : "") +
+    floor.id !== "office"
+      ? (meeting && floor.id === "cafe" ? button("end", "End Meeting") : "") +
         (player.state === "sit" ? button("stand", "Stand") : "")
       : (r && !document.querySelector(".sheet.decision,.sheet.signing")
           ? button(
@@ -209,7 +209,7 @@ export function hud(dt) {
     ui.querySelector(".brand strong").textContent = floor.name;
     update = 0;
   }
-  sync(dt);
+  sync(dt, floor);
   countTimer -= dt;
   for (const a of floor.actors) if (a.ttl > 0) a.ttl -= dt;
   skip = !skip;
@@ -245,7 +245,7 @@ export function hud(dt) {
   if (office)
     updateScreens(totals, colors, staff, people.length - staff.length - 1);
   const current = !office
-    ? (floor.closed ? "Closed" : floor.subtitle)
+    ? (floor.id === "villa" ? clock(true) : floor.closed ? "Closed" : floor.subtitle)
     : crisisTime > 0
       ? "Handling crisis"
       : status;
@@ -274,7 +274,7 @@ export function hud(dt) {
       guests.includes(a) ||
       activity(a) === "Needs help" ||
       a.ttl > 0;
-    if (!placeTag(tag, a, 2.12, show)) continue;
+    if (!placeTag(tag, a, 2.12, show && floor.id !== "villa")) continue;
     const label = activity(a);
     if (a.seat) {
       if (tag.dataset.seatId !== a.seat.id) tag.dataset.seatId = a.seat.id;

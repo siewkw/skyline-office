@@ -218,7 +218,7 @@ export function controls(open, handleFloor = floorAction) {
       const visitor = getActiveFloor().visitors?.find((a) => a.seat === seat);
       if (visitor) visitor.go(-2, -4.25, "order", 1, Math.PI);
       sit(seat);
-      if (seat.z === -13.5) open("desk");
+      if (getActiveFloor().id === "office" && seat.z === -13.5) open("desk");
       return;
     }
     walk(e);

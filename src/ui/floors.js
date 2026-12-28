@@ -79,14 +79,16 @@ function travel(portal) {
   busy = true;
   const next = getFloor(portal.to);
   curtain.textContent =
-    (next.number < getActiveFloor().number ? "Returning to " : "Heading to ") +
-    next.name +
-    " · Floor " +
-    next.number;
+    next.id === "villa"
+      ? "Heading Home · Modern Villa"
+      : (next.id === "office" ? "Returning to " : "Heading to ") +
+        next.name +
+        " · Floor " +
+        next.number;
   curtain.classList.add("show");
   prompt.hidden = true;
   setTimeout(() => {
-    transitionToFloor(portal.to);
+    transitionToFloor(portal.to, { portal });
     renderer.shadowMap.needsUpdate = true;
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -105,8 +107,10 @@ export function floorUI(portal) {
     dialog.open ||
     document.querySelector(".shade:not([hidden])");
   if (portal && !blocked) return travel(portal);
-  const near = (p) => Math.hypot(player.p.x - p.x, player.p.z - p.z) < 2.7;
-  const stairs = floor.portals.find(near);
+  const near = (p) =>
+    Math.hypot(player.p.x - p.x, player.p.z - p.z) <
+    (floor.id === "villa" ? 1.75 : 2.7);
+  const stairs = floor.portals.find((p) => !p.silent && near(p));
   const counter =
     floor.counter &&
     Math.abs(player.p.x - floor.counter.x) < 5.4 &&
@@ -134,7 +138,10 @@ window.__skyline = Object.freeze({
   listFloors: () =>
     listFloors().map(({ id, name, number }) => ({ id, name, number })),
   getPlayerPos: () => ({ ...position(player.p), state: player.state }),
-  getStairPos: () => ({ y: 0, ...getActiveFloor().portals[0] }),
+  getStairPos: () => ({ y: 0, ...structuredClone(getActiveFloor().portals[0]) }),
+  getPortals: () => structuredClone(getActiveFloor().portals),
+  getVillaSeats: () => structuredClone(getFloor("villa").seats),
+  getDrawCalls: () => renderer.info.render.calls,
   getCounterPos: () => ({ ...getFloor("cafe").counter }),
   getCafeSeats: () =>
     getFloor("cafe").seats.map((s) => ({

@@ -7,7 +7,7 @@ import { updateCat } from "../characters/pet";
 import { moments } from "../game/moments";
 import { updateDecor } from "../furniture/decor";
 import { updateChristmas } from "../scene/christmas";
-import { stairs } from "./design";
+import { doorway, stairs } from "./design";
 
 export const office = {
   id: "office",
@@ -36,6 +36,7 @@ export const office = {
       this.group.add(node);
     }
     stairs(this, 4, 2.25, "cafe", "CAFE ↑ 39F");
+    doorway(this, { to: "villa", label: "Go Home · Modern Villa", silent: true });
     for (const rect of this.obstacles) obstacle(...rect);
   },
   update(dt, t, { renderer }) {

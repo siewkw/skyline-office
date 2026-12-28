@@ -1,10 +1,12 @@
 export const audio = { muted: true, volume: 0.55 };
 let ctx,
   master,
+  activity,
   noise,
   rain,
   voices,
   room,
+  breeze,
   beat = 0,
   next = 0,
   key = 0,
@@ -15,13 +17,13 @@ function filter(type, hz) {
   f.frequency.value = hz;
   return f;
 }
-function hiss(type, hz) {
+function hiss(type, hz, output = master) {
   const src = ctx.createBufferSource(),
     g = ctx.createGain();
   src.buffer = noise;
   src.loop = true;
   g.gain.value = 0;
-  src.connect(filter(type, hz)).connect(g).connect(master);
+  src.connect(filter(type, hz)).connect(g).connect(output);
   return { src, g };
 }
 function bed(type, hz) {
@@ -36,11 +38,14 @@ function init() {
   master = ctx.createGain();
   master.gain.value = 0;
   master.connect(ctx.destination);
+  activity = ctx.createGain();
+  activity.connect(master);
   noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
   const samples = noise.getChannelData(0);
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
   rain = bed("lowpass", 2400);
   voices = bed("bandpass", 410);
+  breeze = bed("bandpass", 820);
   room = bed("lowpass", 330);
 }
 export function setVolume(n) {
@@ -72,8 +77,8 @@ function envelope(src, g, t, level, len, attack = 0.008) {
   src.start(t);
   src.stop(t + len + 0.01);
 }
-function tap(t, hz, level, len, attack) {
-  const { src, g } = hiss(hz < 200 ? "lowpass" : "bandpass", hz);
+function tap(t, hz, level, len, attack, output = activity) {
+  const { src, g } = hiss(hz < 200 ? "lowpass" : "bandpass", hz, output);
   envelope(src, g, t, level, len, attack);
 }
 function tone(t, note, level, len, kick = false) {
@@ -85,7 +90,7 @@ function tone(t, note, level, len, kick = false) {
   src
     .connect(filter("lowpass", kick ? 130 : 950))
     .connect(g)
-    .connect(master);
+    .connect(activity);
   envelope(src, g, t, level, len, kick ? 0.004 : 0.018);
 }
 const chords = [
@@ -117,13 +122,28 @@ function music(t) {
 }
 export function thunder() {
   if (ctx && !audio.muted) {
-    tap(ctx.currentTime + 0.55, 98, 0.68, 3.9, 0.36);
-    tap(ctx.currentTime + 1.1, 68, 0.48, 3, 0.5);
+    tap(ctx.currentTime + 0.55, 98, 0.68, 3.9, 0.36, master);
+    tap(ctx.currentTime + 1.1, 68, 0.48, 3, 0.5, master);
   }
 }
-export function soundscape(staff, w, cafe, night) {
+export function soundscape(staff, w, floor, night) {
   if (!ctx || audio.muted || ctx.state !== "running") return;
   const t = ctx.currentTime;
+  const cafe = floor === "cafe";
+  const home = floor === "villa";
+  // Fade already scheduled cafe and office sounds when crossing the doorway.
+  activity.gain.setTargetAtTime(home ? 0 : 1, t, 0.025);
+  breeze.setTargetAtTime(home ? 0.009 + 0.003 * Math.sin(t * 0.46) : 0, t, 0.5);
+  if (home) {
+    voices.setTargetAtTime(0, t, 0.04);
+    room.setTargetAtTime(0.018, t, 0.4);
+    rain.setTargetAtTime(
+      w === "storm" ? 0.055 : w === "rain" ? 0.032 : 0,
+      t,
+      0.8,
+    );
+    return;
+  }
   next = Math.max(t + 0.008, next);
   while (cafe && !night && next < t + 0.2) {
     music(next);
@@ -139,7 +159,8 @@ export function soundscape(staff, w, cafe, night) {
   }
   room.setTargetAtTime(night ? 0 : cafe ? 0.035 : 0.022, t, 0.4);
   voices.setTargetAtTime(
-    (night ? 0 : cafe ? 0.018 : 0.002 * present) * (0.75 + 0.25 * Math.sin(t * 2)),
+    (night ? 0 : cafe ? 0.018 : 0.002 * present) *
+      (0.75 + 0.25 * Math.sin(t * 2)),
     t,
     0.35,
   );

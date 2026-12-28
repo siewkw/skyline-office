@@ -204,15 +204,14 @@ function paper() {
 }
 let confirming = false;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-function clock() {
+export function clock(compact = false) {
   const minutes = Math.floor(climate.hour * 60);
   return (
     [Math.floor(minutes / 60), minutes % 60]
       .map((n) => String(n).padStart(2, "0"))
       .join(":") +
     " · " +
-    phase() +
-    " · " +
+    (compact ? "" : phase() + " · ") +
     cap(climate.weather)
   );
 }
@@ -224,12 +223,13 @@ function choices(cmd, items, current) {
   );
 }
 function cozy() {
+  const home = getActiveFloor()?.id === "villa";
   const volume = Math.round(audio.volume * 100);
   return `<div class="clock">${clock()}</div>
  <label class="toggle"><input name="chill" type="checkbox" ${settings.chill ? "checked" : ""}> Chill mode</label>
  <small>Fewer visitors, gentler losses and no expiring requests.</small>
  <p>${button("photo", "Photo mode", true)} Drag or zoom to frame, tap to save a PNG and exit, or Esc to cancel.</p>
- <h3>Lo-fi & office sounds</h3>
+ <h3>${home ? "Home sounds" : "Lo-fi & office sounds"}</h3>
  <div class="mix">${button("mute", audio.muted ? "Unmute" : "Mute")}<input aria-label="Volume" type="range" min="0" max="100" value="${volume}"><output>${volume}%</output></div>
  <h3>Christmas decor</h3>${choices("christmas", ["on", "off"], seasonal.christmas ? "on" : "off")}
  <h3>Snow</h3>${choices("snow", ["on", "off"], seasonal.snow ? "on" : "off")}
@@ -237,8 +237,8 @@ function cozy() {
  <h3>Quality</h3>${choices("quality", qualities, quality)}
  <h3>Time of day</h3>${choices("time", ["auto", "Morning", "Afternoon", "Sunset", "Night"], climate.autoTime ? "auto" : phase())}
  <h3>Weather</h3>${choices("weather", ["auto", ...weathers], climate.autoWeather ? "auto" : climate.weather)}
- <h3>Through reception</h3>${rooms.map((r, i) => "<p>" + r.name + " · " + (i < roomCount ? "Open" : r.at + " decisions") + "</p>").join("")}
- <h3>CEO suite</h3>${button("decor", "Decorate office", true)} <footer><small>${progress.status}</small>${confirming ? button("resetYes", "Confirm reset?", true) + button("cancel", "Cancel") : button("reset", "Reset progress")}</footer>`;
+ ${home ? "" : `<h3>Through reception</h3>${rooms.map((r, i) => "<p>" + r.name + " · " + (i < roomCount ? "Open" : r.at + " decisions") + "</p>").join("")}
+ <h3>CEO suite</h3>${button("decor", "Decorate office", true)}`} <footer><small>${progress.status}</small>${confirming ? button("resetYes", "Confirm reset?", true) + button("cancel", "Cancel") : button("reset", "Reset progress")}</footer>`;
 }
 overlay.oninput = (e) => {
   if (e.target.type !== "range") return;
@@ -301,7 +301,7 @@ function content() {
     case "cozy":
       return cozy();
     case "help":
-      return `${button("whatsNew", "What's New", true)}<p>You’re Adrian, CEO of Floor 38. Tap or click the floor to walk, a seat to sit, or a person to open their menu. Either mouse button works. On touch, hold to walk even over a person or seat. Pinch or scroll to zoom.</p><p>Choose Stand or a new destination to get up. Tap the brass stairs beside the lounge to visit Skyline Cafe. Tap the cafe counter to order drinks and pastries. Find your suite at the back left, the pantry in the middle and the glass meeting room on the right.</p><p>Counts cover 14 staff. Approve red-dot drafts before colleagues finish independently. Tap a dashboard for the roster. Meet VIPs at reception and check Goals for today’s list.</p><p>Ivy announces CEO requests. Inbox holds three. Meet at your desk or open the gold pill. Later buys time, but requests expire after four minutes. Draw or hold to sign documents, then confirm. Watch Budget and Reputation in Overview.</p><p>Open Cozy to decorate your office, set time of day, weather and lo-fi volume. Tap Mochi for a morale boost. Progress autosaves in this browser. Staff arrive between 8:30 and 9:30 am. Tap your desk for daily decisions.</p>`;
+      return `${button("whatsNew", "What's New", true)}<p>You’re Adrian, CEO of Floor 38. Tap or click the floor to walk, a seat to sit, or a person to open their menu. Either mouse button works. On touch, hold to walk even over a person or seat. Pinch or scroll to zoom.</p><p>Choose Stand or a new destination to get up. Walk through the entrance south of reception to go home. Use the villa’s front door to return. Tap the brass stairs beside the lounge to visit Skyline Cafe. Tap the cafe counter to order drinks and pastries. Find your suite at the back left, the pantry in the middle and the glass meeting room on the right.</p><p>Counts cover 14 staff. Approve red-dot drafts before colleagues finish independently. Tap a dashboard for the roster. Meet VIPs at reception and check Goals for today’s list.</p><p>Ivy announces CEO requests. Inbox holds three. Meet at your desk or open the gold pill. Later buys time, but requests expire after four minutes. Draw or hold to sign documents, then confirm. Watch Budget and Reputation in Overview.</p><p>Open Cozy to decorate your office, set time of day, weather and lo-fi volume. Tap Mochi for a morale boost. Progress autosaves in this browser. Staff arrive between 8:30 and 9:30 am. Tap your desk for daily decisions.</p>`;
     case "goals":
       return (
         `<p>★ 9/9 ${bonusGranted ? "bonus earned" : "bonus"} · +5 Morale · +3 Rep</p>` +
@@ -558,7 +558,8 @@ export function action(key) {
   open();
 }
 export function refresh() {
-  if (getActiveFloor()?.id === "cafe" && page !== "cozy") return;
+  const floor = getActiveFloor();
+  if (floor && floor.id !== "office" && page !== "cozy") return;
   if (photo.active) return;
   if (!page && (recap = takeRecap())) return open("recap");
   if (page === "cozy") {

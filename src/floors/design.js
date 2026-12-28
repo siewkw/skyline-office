@@ -74,6 +74,17 @@ export function sign(parent, x, y, z, w, h, paint, yaw = 0.32) {
   mesh.rotation.set(-0.45, yaw, 0, "YXZ");
   parent.add(mesh);
 }
+export function doorway(floor, destination) {
+  const portal = {
+    x: 0,
+    z: 10.35,
+    radius: 0.72,
+    exitRadius: 1.75,
+    ...destination,
+  };
+  floor.portals.push(portal);
+  target(0, 1.2, 10.6, 2, 2.4, 0.45, { portal }, floor.interactables);
+}
 export function stairs(floor, x, z, to, label) {
   const group = new T.Group();
   floor.group.add(group);

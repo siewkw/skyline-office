@@ -7,6 +7,7 @@ import {
   updateFloor,
 } from "./floors/registry";
 import { office } from "./floors/office";
+import { villa } from "./floors/villa";
 import { cafe } from "./floors/cafe";
 import { floorUI } from "./ui/floors";
 import { updateDay } from "./game/day";
@@ -23,6 +24,7 @@ import { draw, renderer } from "./controls/view";
 if (!new URLSearchParams(location.search).has("fresh")) restore();
 registerFloor(office);
 registerFloor(cafe);
+registerFloor(villa);
 transitionToFloor("office");
 checkWhatsNew();
 window.addEventListener("pagehide", () => save());
@@ -57,7 +59,7 @@ function frame(ms) {
   updateDay(previousHour);
   floorUI(updateFloor(dt, ms / 1000, { renderer }));
   chatter(dt, getActiveFloor());
-  soundscape(inOffice ? staff : [], climate.weather, !inOffice, phase() === "Night");
+  soundscape(inOffice ? staff : [], climate.weather, getActiveFloor().id, phase() === "Night");
   draw(inOffice ? selectedPerson() : undefined);
   hud(dt);
   autosave(dt);
