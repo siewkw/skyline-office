@@ -1,3 +1,4 @@
+import { phase } from "../scene/atmosphere";
 import * as T from "three";
 import { disc, shape } from "../scene/shapes";
 import { player } from "../characters/people";
@@ -94,7 +95,10 @@ export function hold(actor, item) {
   actor.model.add(mesh);
   actor.held[item.type] = mesh;
 }
+export const cafeClosed = () => phase() === "Night";
+
 export function purchase(id) {
+  if (cafeClosed()) return false;
   const item = menu[id];
   if (!Number.isInteger(Number(id)) || !item || score.budget < item.price)
     return false;

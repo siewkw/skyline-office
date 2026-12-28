@@ -1,7 +1,7 @@
 import { showWhatsNew } from "./whatsNew";
 import { getActiveFloor, transitionToFloor } from "../floors/registry";
 import { cozy as settings, photo } from "../game/cozy";
-import { takeRecap } from "../game/day";
+import { deskItems, deskChoice, decideAtDesk, takeRecap } from "../game/day";
 import { rooms, roomCount } from "../furniture/rooms";
 import { seasonal } from "../scene/seasonal";
 import { quality, choices as qualities, setQuality } from "../scene/quality";
@@ -266,6 +266,16 @@ function recapCard() {
 }
 function content() {
   switch (page) {
+    case "desk":
+      return deskItems.map((item, i) => {
+        const chosen = deskChoice(item);
+        const actions = item.choices.map((c, j) =>
+          button("choose-" + i + "-" + j, c.label + " · " + preview(c.effects).join(" · "), j === 0)
+        ).join("");
+        return `<section><h3>${item.title}</h3>${chosen
+          ? "✓ " + chosen.label
+          : item.summary + actions}</section>`;
+      }).join("") + button("inbox", "Open Inbox · " + queue.length);
     case "recap":
       return recapCard();
     case "inbox":
@@ -291,7 +301,7 @@ function content() {
     case "cozy":
       return cozy();
     case "help":
-      return `${button("whatsNew", "What's New", true)}<p>You’re Adrian, CEO of Floor 38. Tap or click the floor to walk, a seat to sit, or a person to open their menu. Either mouse button works. On touch, hold to walk even over a person or seat. Pinch or scroll to zoom.</p><p>Choose Stand or a new destination to get up. Tap the brass stairs beside the lounge to visit Skyline Cafe. Tap the cafe counter to order drinks and pastries. Find your suite at the back left, the pantry in the middle and the glass meeting room on the right.</p><p>Counts cover 14 staff. Approve red-dot drafts before colleagues finish independently. Tap a dashboard for the roster. Meet VIPs at reception and check Goals for today’s list.</p><p>Ivy announces CEO requests. Inbox holds three. Meet at your desk or open the gold pill. Later buys time, but requests expire after four minutes. Draw or hold to sign documents, then confirm. Watch Budget and Reputation in Overview.</p><p>Open Cozy to decorate your office, set time of day, weather and lo-fi volume. Tap Mochi for a morale boost. Progress autosaves in this browser. Most staff return at 7 am.</p>`;
+      return `${button("whatsNew", "What's New", true)}<p>You’re Adrian, CEO of Floor 38. Tap or click the floor to walk, a seat to sit, or a person to open their menu. Either mouse button works. On touch, hold to walk even over a person or seat. Pinch or scroll to zoom.</p><p>Choose Stand or a new destination to get up. Tap the brass stairs beside the lounge to visit Skyline Cafe. Tap the cafe counter to order drinks and pastries. Find your suite at the back left, the pantry in the middle and the glass meeting room on the right.</p><p>Counts cover 14 staff. Approve red-dot drafts before colleagues finish independently. Tap a dashboard for the roster. Meet VIPs at reception and check Goals for today’s list.</p><p>Ivy announces CEO requests. Inbox holds three. Meet at your desk or open the gold pill. Later buys time, but requests expire after four minutes. Draw or hold to sign documents, then confirm. Watch Budget and Reputation in Overview.</p><p>Open Cozy to decorate your office, set time of day, weather and lo-fi volume. Tap Mochi for a morale boost. Progress autosaves in this browser. Staff arrive between 8:30 and 9:30 am. Tap your desk for daily decisions.</p>`;
     case "goals":
       return (
         `<p>★ 9/9 ${bonusGranted ? "bonus earned" : "bonus"} · +5 Morale · +3 Rep</p>` +
@@ -336,6 +346,7 @@ function content() {
 }
 function render() {
   const titles = {
+    desk: "Daily decisions",
     recap: "Day in review",
     decision: "CEO decision",
     signing: "Document signing",
@@ -450,6 +461,10 @@ export function action(key) {
       return open();
     }
     confirming = key === "reset";
+    return render();
+  }
+  if (page === "desk" && cmd === "choose") {
+    decideAtDesk(+index, +key.split("-")[2], sim.secretary);
     return render();
   }
   if (key === "inbox") return open(key);
@@ -568,7 +583,7 @@ export function refresh() {
   }
   if (who && !people.includes(who)) open();
   if (
-    ["inbox", "overview", "person", "call", "meeting", "goals"].includes(
+    ["desk", "inbox", "overview", "person", "call", "meeting", "goals"].includes(
       page,
     ) &&
     !overlay.querySelector(":active")

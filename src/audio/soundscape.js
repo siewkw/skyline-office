@@ -4,6 +4,7 @@ let ctx,
   noise,
   rain,
   voices,
+  room,
   beat = 0,
   next = 0,
   key = 0,
@@ -40,7 +41,7 @@ function init() {
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
   rain = bed("lowpass", 2400);
   voices = bed("bandpass", 410);
-  bed("lowpass", 3700).value = 0.006;
+  room = bed("lowpass", 330);
 }
 export function setVolume(n) {
   audio.volume = Math.max(0, Math.min(1, n));
@@ -120,24 +121,25 @@ export function thunder() {
     tap(ctx.currentTime + 1.1, 68, 0.48, 3, 0.5);
   }
 }
-export function soundscape(staff, w) {
+export function soundscape(staff, w, cafe, night) {
   if (!ctx || audio.muted || ctx.state !== "running") return;
   const t = ctx.currentTime;
   next = Math.max(t + 0.008, next);
-  while (next < t + 0.2) {
+  while (cafe && !night && next < t + 0.2) {
     music(next);
     next += 30 / 72;
   }
   let workers = 0,
     present = 0,
     brewing = false;
-  for (const a of staff) {
+  for (const a of night ? [] : staff) {
     if (a.state === "work") workers++;
     if (a.state !== "home") present++;
     if (a.state === "coffee" || a.state === "brew") brewing = true;
   }
+  room.setTargetAtTime(night ? 0 : cafe ? 0.035 : 0.022, t, 0.4);
   voices.setTargetAtTime(
-    0.002 * present * (0.75 + 0.25 * Math.sin(t * 2)),
+    (night ? 0 : cafe ? 0.018 : 0.002 * present) * (0.75 + 0.25 * Math.sin(t * 2)),
     t,
     0.35,
   );
@@ -146,7 +148,7 @@ export function soundscape(staff, w) {
     tap(t, 1300 + Math.random() * 1100, 0.035, 0.047);
     key = t + (0.5 + Math.random() * 3) / workers;
   }
-  if (t > coffee && brewing) {
+  if (!night && t > coffee && (brewing || cafe)) {
     tap(t, 3100, 0.056, 2, 0.28);
     for (let i = 0; i < 6; i++) tap(t + 0.13 * i, 470, 0.044, 0.16);
     coffee = t + 7;

@@ -100,23 +100,27 @@ for (let i = 0; i < 27; i++) {
   puff.updateMatrix();
   clouds.setMatrixAt(i, puff.matrix);
 }
+clouds.userData.shared = true;
 scene.add(clouds);
 function rainLayer(glass) {
-  const count = glass ? 120 : 800;
+  const count = glass ? 360 : 800;
   const geo = new T.BufferGeometry();
   const coords = new T.BufferAttribute(new Float32Array(count * 6), 3);
   geo.setAttribute("position", coords);
   const lines = new T.LineSegments(
     geo,
     new T.LineBasicMaterial({
-      color: 0xcceeff,
+      color: glass ? 0xffffff : 0xcceeff,
       transparent: true,
       depthWrite: false,
     }),
   );
+  // Draw surface streaks after transparent panes, retaining opaque depth tests.
+  if (glass) lines.renderOrder = 1;
   lines.frustumCulled = false;
+  lines.userData.shared = true;
   scene.add(lines);
-  const height = glass ? 3.7 : 30;
+  const height = glass ? 3.35 : 30;
   const drops = Array.from({ length: count }, (_, i) => {
     let x = Math.random() * 34 - 17,
       z = x < -5 ? -16 : -11;
@@ -139,7 +143,7 @@ function rainLayer(glass) {
   return (dt, wet) => {
     lines.visible = wet > 0.01;
     if (!lines.visible) return;
-    lines.material.opacity = wet * (glass ? 0.46 : 0.6);
+    lines.material.opacity = glass ? Math.min(1, wet * 1.75) : wet * 0.95;
     const n = Math.floor(count * rainScale * (0.35 + 0.65 * wet));
     geo.setDrawRange(0, n * 2);
     for (let i = 0; i < n; i++) {
@@ -150,8 +154,8 @@ function rainLayer(glass) {
       coords.setXYZ(i * 2, x, y, z);
       coords.setXYZ(
         i * 2 + 1,
-        x + (glass ? 0 : 0.13),
-        y + speed * 0.03 + (glass ? 0.16 : 0),
+        x + (glass ? 0.09 : 0.16),
+        y + speed * 0.03 + (glass ? 0.4 + speed * 0.25 : 0),
         z,
       );
     }
@@ -179,16 +183,13 @@ export function syncClimate() {
 }
 export function updateAtmosphere(dt, thunder = () => {}) {
   if (climate.autoTime)
-    climate.hour = (climate.hour + (24 * dt) / (fast ? 28 : 360)) % 24;
-  if (climate.autoWeather && (weatherTimer -= dt) <= 0) {
-    setWeather(
-      weathers[
-        (weathers.indexOf(climate.weather) +
-          1 +
-          Math.floor(Math.random() * 3)) %
-          4
-      ],
-    );
+    climate.hour = (climate.hour + (24 * dt) / (fast ? 28 : 1440)) % 24;
+  if (climate.autoWeather && (weatherTimer -= dt * (fast ? 1440 / 28 : 1)) <= 0) {
+    const afternoon = climate.hour >= 12 && climate.hour < 17;
+    const roll = Math.random();
+    let forecast = roll > 0.76 ? "clouds" : "clear";
+    if (afternoon && roll < 0.38) forecast = roll < 0.07 ? "storm" : "rain";
+    setWeather(forecast);
     climate.autoWeather = true;
     weatherTimer = 90 + Math.random() * 60;
   }
@@ -196,7 +197,7 @@ export function updateAtmosphere(dt, thunder = () => {}) {
   elapsed += dt;
   const night = 1 - smooth(h, 5, 6) + smooth(h, 18.6, 20.3);
   const sunset = smooth(h, 16.5, 18.4) * (1 - night);
-  const glow = night + 0.76 * sunset;
+  const glow = night + 0.92 * sunset + wet * 0.55;
   const blend = 1 - Math.exp(-dt * 0.9);
   cover += ((w === "clear" ? 0 : 1) - cover) * blend;
   wet += ((w === "rain" ? 0.55 : w === "storm" ? 1 : 0) - wet) * blend;
@@ -220,7 +221,7 @@ export function updateAtmosphere(dt, thunder = () => {}) {
     .lerp(tint.set(0x394863), wet * 0.8)
     .addScalar(flash);
 
-  skyLight.color.set(0xfffaff).lerp(tint.set(0xd4dfff), night);
+  skyLight.color.set(0xfffaff).lerp(tint.set(0xd4dfff), night).lerp(tint.set(0xffcf94), wet * 0.95);
   skyLight.intensity = 1.46 - 0.12 * night - 0.08 * wet + 0.24 * sunset;
   sun.position.set(
     -12 + 31 * (smooth(h, 10, 18) - smooth(h, 20, 24)),

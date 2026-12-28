@@ -17,7 +17,7 @@ import {
   stairs,
   walnut,
 } from "./design";
-import { food, hold, menu } from "./orders";
+import { cafeClosed, food, hold, menu } from "./orders";
 
 function architecture(g) {
   const block = (...args) => box(...args, g);
@@ -312,8 +312,13 @@ export const cafe = {
     g.add(this.holiday);
     festive(this.holiday);
     stairs(this, 8, -3.5, "office", "OFFICE ↓ 38F");
-    const light = new T.HemisphereLight(0xffefdb, 0xffc497, 0.72);
-    g.add(light);
+    this.light = new T.HemisphereLight(0xffefdb, 0xffc497, 0.72);
+    this.closedSign = new T.Group();
+    sign(this.closedSign, 0.94, 2.76, -5.35, 2.85, 0.96, (c, h) => {
+      c.font = "bold 316px system-ui";
+      c.fillText("Closed", 768, h / 2);
+    }, 0);
+    g.add(this.light, this.closedSign);
     this.barista = person("Bea", -2, -7, 0x347853, this.actors, g);
     this.visitors = ["Lea", "Ben", "Iris", "Jin", "Sam", "Ari"].map(
       (name, i) => {
@@ -331,7 +336,26 @@ export const cafe = {
       },
     );
   },
+  syncHours() {
+    const closed = cafeClosed();
+    if (this.closed === closed) return;
+    this.closed = this.closedSign.visible = closed;
+    this.light.color.set(closed ? 0xffbb83 : 0xffefdb);
+    this.light.intensity = closed ? 0.42 : 0.72;
+    this.barista.model.visible = !closed;
+    if (!closed) return;
+    this.visitors.forEach((a, i) => {
+      a.model.visible = false;
+      a.seat = a.exit = null;
+      a.path = [];
+      a.state = "idle";
+      a.wait = i * 2;
+      a.p.set(7 + (i % 3), 0, -2 + Math.floor(i / 3));
+      for (const mesh of Object.values(a.held ?? {})) mesh.visible = false;
+    });
+  },
   onEnter() {
+    this.syncHours();
     this.barista.wave = 2;
     for (const m of Object.values(player.held ?? {})) m.visible = true;
   },
@@ -340,8 +364,10 @@ export const cafe = {
   },
   update(dt, t) {
     this.holiday.visible = seasonal.christmas;
-    tick(dt, t, this.actors);
+    this.syncHours();
+    tick(dt, t, this.closed ? [player] : this.actors);
     if (player.state === "sit" && !done.has(0)) reward("Seat taken", 0, 0, 0);
+    if (this.closed) return;
     this.visitors.forEach((a, i) => {
       if (a.state === "walk" || a.wait > 0) return;
       if (a.state === "order") {

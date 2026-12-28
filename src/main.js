@@ -1,3 +1,4 @@
+import { chatter } from "./characters/chatter";
 import { checkWhatsNew } from "./ui/whatsNew";
 import {
   registerFloor,
@@ -11,7 +12,7 @@ import { floorUI } from "./ui/floors";
 import { updateDay } from "./game/day";
 import { sample, resetSamples, level } from "./scene/quality";
 import { restore, autosave, save } from "./game/save";
-import { updateAtmosphere, climate } from "./scene/atmosphere";
+import { updateAtmosphere, climate, phase } from "./scene/atmosphere";
 import { soundscape, thunder, mute } from "./audio/soundscape";
 
 import { selectedPerson } from "./ui/panels";
@@ -51,13 +52,12 @@ function frame(ms) {
   const dt = Math.max(0, Math.min(0.1, (ms - last) / 1000));
   last = ms;
   const inOffice = getActiveFloor().id === "office";
-  if (inOffice) {
-    const previousHour = climate.hour;
-    updateAtmosphere(dt, thunder);
-    updateDay(previousHour);
-  }
+  const previousHour = climate.hour;
+  updateAtmosphere(dt, thunder);
+  updateDay(previousHour);
   floorUI(updateFloor(dt, ms / 1000, { renderer }));
-  soundscape(inOffice ? staff : [], climate.weather);
+  chatter(dt, getActiveFloor());
+  soundscape(inOffice ? staff : [], climate.weather, !inOffice, phase() === "Night");
   draw(inOffice ? selectedPerson() : undefined);
   hud(dt);
   autosave(dt);

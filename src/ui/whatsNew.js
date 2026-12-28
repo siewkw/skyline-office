@@ -32,14 +32,14 @@ export function showWhatsNew() {
         <h1 id="update-heading">What's New</h1>
         <small>${release.date} · Version ${release.version}</small>
       </div>
-      <button aria-label="Close What's New">×</button>
+      <button autofocus aria-label="Close What's New">×</button>
     </header>
     <h2>${release.title}</h2>
     <ul>${release.items.map(({ icon, title, detail }) => `
       <li><span aria-hidden="true">${icon}</span>
         <div><strong>${title}</strong>${detail ? `<p>${detail}</p>` : ""}</div>
       </li>`).join("")}</ul>
-    <button class="primary" autofocus>Got it</button>`;
+    <button class="primary">Got it</button>`;
 
   dialog.onclick = (event) => {
     if (event.target.closest("button")) return dialog.close();

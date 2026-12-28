@@ -14,6 +14,16 @@ for (const { version, date, title, items } of releases) {
   }
 }
 const latest = releases[0].version;
+assert.equal(latest, "2");
+assert.equal(releases[0].date, "28 December 2026");
+assert.equal(releases[0].items.length, 8);
+assert.match(releases[0].items[0].detail, /clock.*slower/i);
+assert.match(releases[0].items[1].detail, /End Meeting/);
+assert.match(releases[0].items[2].detail, /night.*Closed.*seat/);
+for (const [i, pattern] of [/midday.*6 PM/, /mute/, /rain.*sunset/, /chatter/, /CEO desk/].entries()) {
+  const item = releases[0].items[i + 3];
+  assert.match(item.title + item.detail, pattern);
+}
 assert(shouldShowWhatsNew(null));
 assert(shouldShowWhatsNew(String(+latest - 1)));
 assert(!shouldShowWhatsNew(latest));
@@ -91,6 +101,10 @@ try {
   const progress = await server.ssrLoadModule("/src/game/save.js");
   const initial = progress.serialize();
   const sky = await server.ssrLoadModule("/src/scene/atmosphere.js");
+  const startHour = sky.climate.hour;
+  sky.updateAtmosphere(1);
+  assert(Math.abs(sky.climate.hour - startHour - 24 / 1440) < 1e-10);
+  sky.climate.hour = startHour;
   const formats = new Set();
   for (const scenario of scenarios) {
     for (const id of [1, 2]) {
@@ -121,15 +135,26 @@ try {
   const sizes = new Set(),
     states = new Set();
   let completed = 0,
-    active = false;
+    active = null;
   for (let i = 0; i < 12500; i++) {
-    sky.updateAtmosphere(0.06);
+    // Allow for variable walking and pair activity times near closing.
+    // Keep the 750-second timeout even if the office clock pauses.
+    if (sky.climate.hour < 17.99 || completed >= 4) sky.updateAtmosphere(0.06);
     sim.life(0.06, i * 0.06);
     checkQueue((i + 1) * 0.06);
+    // Desk visits reserve staff until requests expire. Defer them so all
+    // six can attend the fourth ambient briefing before the 6 PM cutoff.
+    for (const request of queue) {
+      if (completed < 4 && request.spot) d.later(request);
+    }
     tick(0.06, i * 0.06);
     for (const a of people) states.add(a.state);
+    if (active) {
+      assert.equal(sim.meeting, active, "Ambient meeting ended without End Meeting");
+      assert(sim.status.startsWith("Team briefing"));
+    }
     if (sim.status.startsWith("Team briefing")) {
-      active = true;
+      active = sim.meeting;
       const size = team.filter((a) =>
         ["meeting", "present"].includes(a.state),
       ).length;
@@ -140,12 +165,18 @@ try {
           .every((a) => a.p.x > 6 && a.p.z < -4),
       );
       sizes.add(size);
-    } else if (active) {
-      active = false;
-      completed++;
+      if (sim.meeting.time > 25) {
+        assert(!sim.meeting.called);
+        sim.endMeeting();
+        assert.equal(sim.meeting, null);
+        active = null;
+        completed++;
+      }
     }
     assert(people.length <= 19);
   }
+  assert(completed >= 4);
+  sky.setTimeOfDay("Morning");
   assert.deepEqual(sizes, new Set([3, 4, 5, 6]));
   for (const state of ["exit", "visit", "check in", "work"])
     assert(states.has(state));
@@ -155,7 +186,8 @@ try {
   );
   const { score, done } = await server.ssrLoadModule("/src/game/rewards.js");
   assert.equal(seats.length, 32);
-  assert.equal(targets.length, 36);
+  assert.equal(targets.length, 37);
+  assert(targets.some(t => t.userData.desk));
   let time = 750;
   function until(check, limit = 35) {
     for (let i = 0; i < limit * 20; i++) {
@@ -186,6 +218,14 @@ try {
   sim.callMeeting(team, sim.topics[2]);
   until(() => sim.status.startsWith("Team briefing"));
   assert.equal(team.filter((a) => a.state === "present").length, 1);
+  const called = sim.meeting;
+  until(() => called.time > 25);
+  sky.setTimeOfDay("Night");
+  sim.shifts();
+  assert(called.group.every(a => !sim.offDuty(a)));
+  sky.setTimeOfDay("Morning");
+  sim.shifts();
+  assert.equal(sim.meeting, called);
   assert.equal(team.filter((a) => a.state === "meeting").length, 5);
   assert.equal(player.state, "sit");
   for (const a of team) {
@@ -194,6 +234,7 @@ try {
       if (a !== b) assert(a.p.distanceTo(b.p) > 0.9);
   }
   sim.endMeeting();
+  assert.equal(sim.meeting, null);
   until(() => team.some((a) => a.state === "work"));
   const a = team.find((a) => a.state === "work");
   a.review = true;
@@ -336,6 +377,8 @@ try {
   const { climate, lamps, setTimeOfDay, setWeather, updateAtmosphere, phase } =
     sky;
   setTimeOfDay("Morning");
+  setWeather("clear");
+  sky.syncClimate();
   const day = world.sun.intensity;
   assert.equal(phase(), "Morning");
   assert(lamps.every((l) => !l.intensity));
@@ -357,6 +400,11 @@ try {
     updateAtmosphere(0.1);
     assert.equal(climate.weather, w);
   }
+  setWeather("rain");
+  updateAtmosphere(5);
+  assert(world.skyLight.color.r > world.skyLight.color.b);
+  assert(world.scene.children.some(n => n.userData.shared && n.isLineSegments && n.visible));
+  setWeather("storm");
   let lightning = 0;
   for (let i = 0; i < 230; i++) updateAtmosphere(0.1, () => lightning++);
   assert(lightning > 0);
@@ -453,11 +501,25 @@ try {
   }
   assert.equal(
     team.filter((a) => a.state === "home" && !a.model.visible).length,
-    8,
+    team.length,
   );
-  setTimeOfDay(7);
+  setTimeOfDay(8);
+  sim.shifts();
+  assert(sim.staff.every(sim.offDuty));
+  setTimeOfDay(9);
+  sim.shifts();
+  assert(sim.staff.some(sim.offDuty) && sim.staff.some(a => !sim.offDuty(a)));
+  setTimeOfDay(9.5);
   sim.life(0.06, 46);
   assert(team.every((a) => a.model.visible && !sim.offDuty(a)));
+  setTimeOfDay(13.1);
+  sim.shifts();
+  assert(team.some(a => a.next === "coffee" && a.hadLunch));
+  setTimeOfDay(18.6);
+  sim.shifts();
+  assert(team.some(sim.offDuty) && team.some(a => !sim.offDuty(a)));
+  setTimeOfDay("Morning");
+  sim.shifts();
   console.log("Round 4 passed · lighting, weather, shifts, save and reset");
   const { checkUnlocks, decorState, setDecor } =
     await server.ssrLoadModule("/src/game/decor.js");
@@ -687,6 +749,8 @@ try {
         assert(overlay.innerHTML.includes('class="sheet ' + page + '"'));
     }
     progress.reset(storage);
+    if (sim.meeting) panels.action("end");
+    assert.equal(sim.meeting, null);
     const req = d.enqueue(rootScenarios[0]);
     panels.action("view-" + req.id);
     modal("decision");
@@ -769,6 +833,25 @@ try {
     const wing = await server.ssrLoadModule("/src/furniture/rooms.js");
     const daily = await server.ssrLoadModule("/src/game/day.js");
     const { cozy, photo } = await server.ssrLoadModule("/src/game/cozy.js");
+    progress.reset(storage);
+    panels.open("desk");
+    modal("desk");
+    const morale = score.morale;
+    click("choose-0-0");
+    assert.equal(score.morale, morale + 4);
+    assert(!overlay.innerHTML.includes("choose-0-1"));
+    panels.action("choose-0-1");
+    assert.equal(score.morale, morale + 4);
+    click("inbox");
+    modal("inbox");
+    click("close");
+    progress.save(storage);
+    assert(progress.restore(storage));
+    assert.match(daily.deskChoice(daily.deskItems[0]).outcome, /Lunch/);
+    sky.climate.hour = 6;
+    sky.setAutoCycle(true);
+    daily.updateDay(5.99);
+    assert(!daily.deskChoice(daily.deskItems[0]));
     progress.reset(storage);
     assert.equal(wing.roomCount, 0);
     assert(route({ x: 0, z: 10 }, 0, 15)[0][1] <= 10.5);
@@ -948,6 +1031,7 @@ try {
     );
     assert(!player.path.length && !player.seat);
   };
+  setTimeOfDay(19.99);
   changeFloor(hq, shop);
   // Moving directly into the return zone must not bounce the player back.
   const back = shop.portals[0];
@@ -957,6 +1041,15 @@ try {
   assert(!floors.updateFloor(0.05, 1.2));
   player.p.set(back.x, 0, back.z);
   assert.equal(floors.updateFloor(0.05, 1.25), back);
+  player.p.set(shop.spawn.x, 0, shop.spawn.z);
+  const { chatter } = await server.ssrLoadModule("/src/characters/chatter.js");
+  player.p.copy(shop.barista.p);
+  for (const actor of shop.actors) actor.ttl = 0;
+  chatter(5, shop);
+  assert(shop.barista.line && shop.barista.ttl > 0);
+  shop.barista.ttl = 0;
+  chatter(5, shop);
+  assert.equal(shop.barista.ttl, 0);
   player.p.set(shop.spawn.x, 0, shop.spawn.z);
   assert.equal(shop.seats.length, 14);
   assert.equal(shop.visitors.length, 6);
@@ -992,6 +1085,33 @@ try {
         relaxed.add(guest);
   }
   assert.equal(relaxed.size, 6);
+  const daytimeLight = shop.light.intensity;
+  setTimeOfDay(20);
+  floors.updateFloor(0.05, 40);
+  assert(shop.closed && shop.closedSign.visible);
+  assert(shop.light.intensity > 0 && shop.light.intensity < daytimeLight);
+  for (const actor of shop.actors.filter((a) => a !== player)) {
+    assert(!actor.model.visible && !actor.seat);
+    assert(Object.values(actor.held ?? {}).every((mesh) => !mesh.visible));
+  }
+  assert(!purchase(0));
+  assert.equal(score.budget, 12);
+  changeFloor(shop, hq);
+  setTimeOfDay(5.99);
+  changeFloor(hq, shop);
+  assert(shop.closed && !shop.barista.model.visible);
+  sim.sit(shop.seats[0]);
+  finishWalk(player);
+  assert.equal(player.state, "sit");
+  setTimeOfDay(6);
+  floors.updateFloor(0.05, 40.1);
+  assert(!shop.closed && !shop.closedSign.visible);
+  assert.equal(shop.light.intensity, daytimeLight);
+  assert(shop.barista.model.visible && shop.visitors.some((a) => a.model.visible));
+  assert(purchase(0));
+  assert.equal(score.budget, 2);
+  sim.stand();
+  finishWalk(player);
   assert(team.every((a, i) => a.p.equals(staffPositions[i])));
   seasonal.christmas = false;
   shop.update(0.05, 41);
@@ -1009,6 +1129,16 @@ try {
   console.log(
     "Floor registry, round trips, cafe orders, seats and guests passed",
   );
+  globalThis.location = { search: "?fast" };
+  try {
+    const fastSky = await server.ssrLoadModule("/src/scene/atmosphere.js?fast-test");
+    const hour = fastSky.climate.hour;
+    fastSky.updateAtmosphere(1);
+    assert(Math.abs(fastSky.climate.hour - hour - 24 / 28) < 1e-10);
+  } finally {
+    delete globalThis.location;
+  }
+  console.log("Clock speeds, manual meetings, cafe hours and What's New v2 passed");
 } finally {
   await server.close();
 }

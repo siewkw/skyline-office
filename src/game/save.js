@@ -118,6 +118,7 @@ function fingerprint() {
     roomCount,
     cozy.chill,
     day.ended,
+    JSON.stringify(day.desk),
     !!day.pending,
     decisionCount,
     done.size,

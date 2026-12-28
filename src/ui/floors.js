@@ -1,8 +1,9 @@
 import { player } from "../characters/people";
-import { walkTo } from "../characters/life";
+import { climate } from "../scene/atmosphere";
+import { meeting, walkTo } from "../characters/life";
 import { photo } from "../game/cozy";
 import { money, score } from "../game/rewards";
-import { menu, purchase } from "../floors/orders";
+import { cafeClosed, menu, purchase } from "../floors/orders";
 import {
   getActiveFloor,
   getFloor,
@@ -39,6 +40,15 @@ prompt.hidden = true;
 document.body.append(dialog, toast, curtain, prompt);
 let busy = false,
   timeout;
+function notice(message) {
+  toast.textContent = message;
+  clearTimeout(timeout);
+  timeout = setTimeout(() => (toast.textContent = ""), 2600);
+}
+function closedNotice() {
+  if (dialog.open) dialog.close();
+  notice("Cafe closed — opens tomorrow morning");
+}
 function openCafeMenu() {
   if (
     getActiveFloor()?.id !== "cafe" ||
@@ -47,6 +57,7 @@ function openCafeMenu() {
     document.querySelector(".shade:not([hidden])")
   )
     return;
+  if (cafeClosed()) return closedNotice();
   dialog.querySelector("#balance").textContent =
     "Balance · " + money(score.budget);
   for (const button of dialog.querySelectorAll("[data-order]"))
@@ -58,12 +69,10 @@ dialog.onclick = (e) => {
   if (!button) return;
   const id = button.dataset.order;
   if (id === undefined) return dialog.close();
+  if (cafeClosed()) return closedNotice();
   if (!purchase(id)) return;
   dialog.close();
-  toast.textContent =
-    "Ordered " + menu[id].name + " · " + money(menu[id].price);
-  clearTimeout(timeout);
-  timeout = setTimeout(() => (toast.textContent = ""), 2600);
+  notice("Ordered " + menu[id].name + " · " + money(menu[id].price));
 };
 function travel(portal) {
   if (busy) return;
@@ -89,6 +98,7 @@ function travel(portal) {
 }
 export function floorUI(portal) {
   const floor = getActiveFloor();
+  if (dialog.open && cafeClosed()) closedNotice();
   const blocked =
     busy ||
     photo.active ||
@@ -101,9 +111,9 @@ export function floorUI(portal) {
     floor.counter &&
     Math.abs(player.p.x - floor.counter.x) < 5.4 &&
     Math.abs(player.p.z - floor.counter.z) < 3.1;
-  prompt.hidden = !!blocked || !(stairs || counter);
+  prompt.hidden = !!blocked || !(stairs || counter || floor.closed);
   if (!prompt.hidden) {
-    const label = stairs ? stairs.label : "Cafe menu";
+    const label = stairs ? stairs.label : floor.closed ? "Closed" : "Cafe menu";
     if (prompt.textContent !== label) prompt.textContent = label;
     prompt.onclick = stairs ? () => walkTo(stairs.x, stairs.z) : openCafeMenu;
   }
@@ -114,6 +124,12 @@ export function floorAction(hit) {
 }
 const position = ({ x, z }) => ({ x, z });
 window.__skyline = Object.freeze({
+  getHour: () => climate.hour,
+  meetingActive: () => !!meeting,
+  cafeClosed,
+  visibleCafeActors: () => getActiveFloor().id === "cafe"
+    ? getFloor("cafe").actors.filter((a) => a !== player && a.model.visible).length
+    : 0,
   getFloor: () => getActiveFloor().id,
   listFloors: () =>
     listFloors().map(({ id, name, number }) => ({ id, name, number })),

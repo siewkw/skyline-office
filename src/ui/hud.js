@@ -110,9 +110,8 @@ function sync(dt) {
   const r = queue.find((q) => q.called) || queue.find((q) => q.snooze <= 0);
   const actions =
     getActiveFloor().id !== "office"
-      ? player.state === "sit"
-        ? button("stand", "Stand")
-        : ""
+      ? (meeting ? button("end", "End Meeting") : "") +
+        (player.state === "sit" ? button("stand", "Stand") : "")
       : (r && !document.querySelector(".sheet.decision,.sheet.signing")
           ? button(
               "view-" + r.id,
@@ -139,7 +138,7 @@ function sync(dt) {
             ? "<span>Coffee on its way</span>"
             : "") +
         (meeting && !meeting.joined ? button("join", "Join") : "") +
-        (meeting?.called ? button("end", "End") : "") +
+        (meeting ? button("end", "End Meeting") : "") +
         (player.state === "sit" ? button("stand", "Stand") : "");
   if (context.source !== actions) {
     context.innerHTML = actions;
@@ -246,7 +245,7 @@ export function hud(dt) {
   if (office)
     updateScreens(totals, colors, staff, people.length - staff.length - 1);
   const current = !office
-    ? floor.subtitle
+    ? (floor.closed ? "Closed" : floor.subtitle)
     : crisisTime > 0
       ? "Handling crisis"
       : status;
@@ -256,6 +255,7 @@ export function hud(dt) {
       node.remove();
       tags.delete(a);
     }
+  let bubbles = 0;
   for (const a of floor.actors) {
     if (!tags.has(a)) {
       const tag = document.createElement("div");
@@ -283,7 +283,8 @@ export function hud(dt) {
       tag.dataset.status = label;
       tag.setAttribute("aria-label", a.name + ", " + label);
     }
-    if (a.ttl > 0) {
+    if (a.ttl > 0 && bubbles < 2) {
+      bubbles++;
       if (tag.dataset.line !== a.line) tag.dataset.line = a.line;
     } else if (tag.dataset.line) delete tag.dataset.line;
   }

@@ -9,7 +9,7 @@ import {
   interruptVisit,
   finishShift,
 } from "../game/decisions";
-import { player, people, person, team } from "./people";
+import { player, people, person, team, finishWalk } from "./people";
 import { desks, box, blue } from "../scene/world";
 import { ball } from "../furniture/interior";
 import { seats } from "../furniture/seats";
@@ -55,7 +55,7 @@ export let meeting = null,
   delivery = null,
   party = null;
 function visits(dt) {
-  if ((guestTimer -= dt * (cozy.chill ? 0.5 : 1)) <= 0 && guests.length < 4) {
+  if (!offDuty(host) && !evening() && (guestTimer -= dt * (cozy.chill ? 0.5 : 1)) <= 0 && guests.length < 4) {
     const vip = ++count % 3 === 0;
     const g = person(
       vip
@@ -73,6 +73,7 @@ function visits(dt) {
     guestTimer = count <= 2 ? 9 : 19;
   }
   for (const g of [...guests]) {
+    if (evening() && g.state !== "exit" && !(g.state === "walk" && g.next === "exit")) g.go(0, 10.5, "exit", 0);
     if (chat?.person === g || g.state === "walk") continue;
     if (g.state === "check in" && !g.greeted) {
       say(host, "Welcome to Floor 38!");
@@ -142,8 +143,8 @@ export function callMeeting(
   ambient = false,
 ) {
   group = group.filter((a) => !offDuty(a));
-  if (!group.length) return reward("Team off duty · Try after 7 am");
-  endMeeting();
+  if (!group.length) return reward("Team off duty · Try after 9:30 am");
+  if (meeting) return reward("End the current meeting first");
   if (join || group.includes(chat?.person)) cancelChat();
   group.forEach((a) => {
     release(a);
@@ -166,8 +167,7 @@ function meetings(dt) {
   if (
     !meeting &&
     (meetingTimer -= dt) <= 0 &&
-    climate.hour >= 7 &&
-    climate.hour < 19.5
+    !evening()
   ) {
     const group = team
       .filter((a) => free(a) && !a.task)
@@ -190,7 +190,6 @@ function meetings(dt) {
   meeting.time += dt;
   if (time < 8 && meeting.time >= 8)
     say(group[1] || (joined ? player : group[0]), question);
-  if (time > 20) endMeeting();
 }
 function pairs(dt, t) {
   if (!evening() && !pair && (pairTimer -= dt) <= 0) {
@@ -229,35 +228,36 @@ function pairs(dt, t) {
 }
 export const offDuty = (a) =>
   a.state === "home" || (a.state === "walk" && a.next === "home");
-export const evening = () => climate.hour >= 19.5 || climate.hour < 5.5;
-let departure = 0;
-const shiftTeam = team.slice(2);
-export function shifts(dt) {
-  departure -= dt;
-  for (const a of shiftTeam) {
-    if (offDuty(a)) {
-      a.model.visible = a.state !== "home";
-      if (climate.hour >= 7 && climate.hour < 19.5) {
-        a.model.visible = true;
-        work(a);
+export const evening = () => climate.hour >= 18 || climate.hour < 8.5;
+export function shifts() {
+  const h = climate.hour;
+  staff.forEach((a, i) => {
+    const offset = i / (staff.length - 1);
+    if (h < 12 || h >= 13.5) a.hadLunch = false;
+    if (h < 8.5 + offset || h >= 18 + 1.5 * offset) {
+      if (!offDuty(a) && !meeting?.group.includes(a) && finishShift(a) && free(a))
+        a.go(0, 10.5, "home", Infinity);
+      // Presets and accelerated nights can skip the whole walk home.
+      if (offDuty(a)) {
+        if (h < 9.5 || h >= 20) finishWalk(a);
+        a.model.visible = a.state !== "home";
       }
-    } else if (
-      evening() &&
-      departure <= 0 &&
-      !a.task &&
-      finishShift(a) &&
-      free(a)
-    ) {
-      a.go(0, 10.5, "home", Infinity);
-      departure = 1.2;
+    } else if (offDuty(a)) {
+      a.model.visible = true;
+      resume(a);
+    } else if (h >= 12 + offset && h < 13.5 && !a.hadLunch && free(a) && !a.task) {
+      a.hadLunch = true;
+      a.go(-3 + (i % 4), -8 + Math.floor(i / 4) * 0.8, "coffee", 18, pi);
+    } else if (a.state === "coffee" && a.wait <= 0 && free(a)) {
+      resume(a);
     }
-  }
+  });
 }
 const support = [host, ...cleaners];
 const roaming = [...team, secretary, ...cleaners];
 export function life(dt, t) {
   updateAssignments(dt);
-  shifts(dt);
+  shifts();
   visits(dt);
   actions(dt);
   meetings(dt);
@@ -361,7 +361,6 @@ function release(a) {
   }
   if (party?.members.includes(a))
     party.members = party.members.filter((b) => b !== a);
-  if (meeting?.group.includes(a)) endMeeting();
   if (chat?.person === a) cancelChat();
   if (a === secretary && delivery) {
     delivery = null;
@@ -420,7 +419,8 @@ export function cancelChat() {
   }
 }
 export function callToOffice(a) {
-  if (offDuty(a)) return reward("Off duty · Try after 7 am");
+  if (meeting?.group.includes(a)) return reward("In a meeting · End Meeting first");
+  if (offDuty(a)) return reward("Off duty · Try after 9:30 am");
   cancelChat();
   release(a);
   chat = { person: a, status: activity(a), ready: false };
@@ -460,7 +460,8 @@ export function approveHelp(a) {
   reward("Draft approved", 3, 4, 1);
 }
 export function assignTask(a, task) {
-  if (offDuty(a)) return reward("Off duty · Try after 7 am");
+  if (meeting?.group.includes(a)) return reward("In a meeting · End Meeting first");
+  if (offDuty(a)) return reward("Off duty · Try after 9:30 am");
   release(a);
   if (a === host || cleaners.includes(a)) a.go(-2, 2, "priority", 18, pi);
   else resume(a);
@@ -486,7 +487,9 @@ export function greetGuest(a) {
   );
 }
 export function requestCoffee() {
+  if (offDuty(secretary)) return reward("Ivy is off duty");
   if (delivery) return;
+  if (meeting?.group.includes(secretary)) return reward("Ivy is in a meeting");
   release(secretary);
   delivery = "fetch";
   secretary.go(-2, -8.75, "brew", 1, pi);

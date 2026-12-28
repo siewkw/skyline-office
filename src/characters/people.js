@@ -1,6 +1,6 @@
 import { createCharacterModel } from "./model";
 import { scene, desks, officeGroup } from "../scene/world";
-import { route } from "./path";
+import { officeGrid, route } from "./path";
 export const people = [];
 export function person(
   name,
@@ -47,6 +47,7 @@ export function person(
         x,
         z,
         ["work", "meeting", "sit", "office"].includes(next),
+        roster === people && this !== player ? officeGrid : undefined,
       );
       if (exit) this.path.push([from.x, from.z]);
       Object.assign(this, { state: "walk", next, wait: duration, angle });

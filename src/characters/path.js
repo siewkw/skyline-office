@@ -44,15 +44,15 @@ export function createGrid([left, right, back, front], rectangles, chairs) {
   for (const chair of chairs) seat(chair.x, chair.z, grid.seats);
   return grid;
 }
-export function route(p, x, z, sitting = false) {
-  const { blocked, seats } = active;
+export function route(p, x, z, sitting = false, grid = active) {
+  const { blocked, seats } = grid;
   const start = Math.round((p.z + 16) * 4) * W + Math.round((p.x + 17) * 4);
   const end = sitting
     ? Math.round((z + 16) * 4) * W + Math.round((x + 17) * 4)
     : -1;
   const closed = (i) =>
     blocked[i] ||
-    (active === officeGrid &&
+    (grid === officeGrid &&
       ((Z(i) > 10.5 && !onTerrace(X(i), Z(i))) || furnishings[i])) ||
     (seats.has(i) && seats.get(i) !== seats.get(start) && seats.get(i) !== end);
   const prev = new Int32Array(N).fill(-1),
