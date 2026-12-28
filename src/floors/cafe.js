@@ -14,28 +14,82 @@ import {
   pine,
   red,
   sign,
-  stairs,
   walnut,
 } from "./design";
 import { cafeClosed, food, hold, menu } from "./orders";
 
+// Align the opening with whole half-metre rows of floorboards.
+const well = { x: 8, front: -4, back: -8, width: 2.6 };
+
+function downStairs(floor) {
+  const { x, front, back, width } = well;
+  const mid = (front + back) / 2;
+  const length = front - back;
+  const group = new T.Group();
+  floor.group.add(group);
+  const block = (...args) => box(...args, group);
+  const count = 9, drop = 0.15, run = 0.36;
+  const depth = count * drop;
+  const lining = 0x482820;
+  block(x, -depth - 0.06, mid, width, 0.12, length, 0x321c19);
+  block(x, -depth / 2, back + 0.04, width, depth, 0.08, lining);
+  for (let i = 0; i < count; i++) {
+    const y = -i * drop;
+    const z = front - (i + 0.5) * run;
+    block(x, (y - depth) / 2 - 0.03, z, width - 0.16, depth + y - 0.06, run, walnut);
+    block(x, y - 0.03, z, width - 0.16, 0.06, run, 0xe1a46b);
+    block(x, y + 0.003, z - run / 2 + 0.04, width - 0.35, 0.006, 0.026, glow);
+  }
+
+  for (const side of [-1, 1]) {
+    const u = x + side * (width / 2 - 0.04);
+    block(u, -depth / 2, mid, 0.08, depth, length, lining);
+    block(u, 0.52, mid, 0.045, 0.96, length, glass);
+    block(u, 1.04, mid, 0.09, 0.08, length, brass);
+    for (const z of [front, mid, back])
+      block(u, 0.52, z, 0.08, 1.04, 0.08, brass);
+  }
+  block(x, 0.52, back, width - 0.16, 0.96, 0.045, glass);
+  block(x, 1.04, back, width, 0.08, 0.09, brass);
+  const label = "OFFICE ↓ 38F";
+  sign(group, x, 1.42, back, 3, 0.75, (c, h) => {
+    c.font = "bold 185px system-ui";
+    c.fillText(label, 768, h / 2, 1420);
+  });
+  bake(group);
+
+  // Stop walkers at the lip. Clicks on the opening also route to the entry.
+  floor.obstacles.push([x, mid, width, length]);
+  const portal = { x, z: front + 0.5, to: "office", label, radius: 0.62, exitRadius: 1.65 };
+  floor.portals.push(portal);
+  target(x, 0, mid + 0.5, width, 0.15, length + 1, { portal }, floor.interactables);
+  target(x, 1.42, back, 3, 0.85, 1.3, { portal }, floor.interactables);
+}
+
 function architecture(g) {
   const block = (...args) => box(...args, g);
-  block(0, -0.28, 0, 22, 0.5, 18, walnut);
+  const { x, front, back, width } = well;
+  const left = x - width / 2, right = x + width / 2;
+  const sides = [[-11, left], [right, 11]];
+  for (const [start, end] of sides)
+    block((start + end) / 2, -0.28, 0, end - start, 0.5, 18, walnut);
+  for (const [start, end] of [[-9, back], [front, 9]])
+    block(x, -0.28, (start + end) / 2, width, 0.5, end - start, walnut);
+
   const boards = new T.InstancedMesh(
-    new T.BoxGeometry(21.99, 0.08, 0.493),
+    new T.BoxGeometry(1, 0.08, 0.493),
     new T.MeshStandardMaterial(),
-    36,
+    36 + (front - back) * 2,
   );
+  let index = 0;
   for (let i = 0; i < 36; i++) {
-    boards.setMatrixAt(
-      i,
-      new T.Matrix4().makeTranslation(0, -0.04, i * 0.5 - 8.75),
-    );
-    boards.setColorAt(
-      i,
-      new T.Color([0xd59868, 0xe5a872, 0xd99d70, 0xefba86, 0xdba072][i % 5]),
-    );
+    const z = i * 0.5 - 8.75;
+    const color = new T.Color([0xd59868, 0xe5a872, 0xd99d70, 0xefba86, 0xdba072][i % 5]);
+    for (const [start, end] of z > back && z < front ? sides : [[-11, 11]]) {
+      const matrix = new T.Matrix4().makeScale(end - start - 0.01, 1, 1);
+      boards.setMatrixAt(index, matrix.setPosition((start + end) / 2, -0.04, z));
+      boards.setColorAt(index++, color);
+    }
   }
   boards.receiveShadow = true;
   g.add(boards);
@@ -278,7 +332,7 @@ export const cafe = {
   name: "Skyline Cafe",
   subtitle: "Coffee & pastries",
   bounds: [-10.5, 10.5, -8.5, 8.5],
-  spawn: { x: 3, z: -2.25 },
+  spawn: { x: well.x, z: well.front + 3 },
   counter: { x: -2, y: 1.1, z: -5.8 },
   build() {
     const g = this.group;
@@ -311,7 +365,7 @@ export const cafe = {
     this.holiday = new T.Group();
     g.add(this.holiday);
     festive(this.holiday);
-    stairs(this, 8, -3.5, "office", "OFFICE ↓ 38F");
+    downStairs(this);
     this.light = new T.HemisphereLight(0xffefdb, 0xffc497, 0.72);
     this.closedSign = new T.Group();
     sign(this.closedSign, 0.94, 2.76, -5.35, 2.85, 0.96, (c, h) => {
