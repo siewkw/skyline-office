@@ -1,7 +1,11 @@
 import * as T from "three";
-import { scene, dark, white, wood } from "../scene/world";
+import { scene, officeGroup, dark, white, wood } from "../scene/world";
 import { obstacle, setTerrace } from "../characters/path";
-import { register, seats, targets } from "./seats";
+import {
+  register,
+  officeSeats as seats,
+  officeTargets as targets,
+} from "./seats";
 import { decisionCount, events, notices } from "../game/rewards";
 
 export const rooms = [
@@ -12,7 +16,9 @@ export const rooms = [
 ];
 const cube = new T.BoxGeometry();
 const finish = new T.MeshStandardMaterial();
-const honey = 0xffcd67, leaf = 0x318467, coral = 0xf07968;
+const honey = 0xffcd67,
+  leaf = 0x318467,
+  coral = 0xf07968;
 
 // Local z 0–2 is the continuous promenade from reception.
 function build(room, index) {
@@ -44,7 +50,15 @@ function build(room, index) {
       block(u, 1.1, 3.95, 0.94, 0.15, 0.4, wood);
       block(u - 0.2, 1.25, 4, 0.12, 0.19, 0.12, coral);
       for (let i = 0; i < 5; i++)
-        block(u + i * 0.12 - 0.24, 1.52 + (i % 2) * 0.12, 3.8, 0.1, 0.1, 0.04, honey);
+        block(
+          u + i * 0.12 - 0.24,
+          1.52 + (i % 2) * 0.12,
+          3.8,
+          0.1,
+          0.1,
+          0.04,
+          honey,
+        );
     }
   } else if (index === 1) {
     block(1.25, 2.1, 3.13, 2.55, 0.2, 1.55, color);
@@ -56,16 +70,30 @@ function build(room, index) {
   } else if (index === 2) {
     block(-1.5, 1.12, 3, 2, 2.24, 0.7, wood);
     for (let i = 0; i < 30; i++)
-      block(-2.32 + (i % 10) * 0.18, 0.38 + Math.floor(i / 10) * 0.72,
-        3.4, 0.16, 0.52 - (i % 3) * 0.05, 0.25, [leaf, coral, honey, dark, white, color, wood][i % 7]);
+      block(
+        -2.32 + (i % 10) * 0.18,
+        0.38 + Math.floor(i / 10) * 0.72,
+        3.4,
+        0.16,
+        0.52 - (i % 3) * 0.05,
+        0.25,
+        [leaf, coral, honey, dark, white, color, wood][i % 7],
+      );
   } else {
     // A flowering rail keeps the walking lane clear.
     for (let i = 0; i < 12; i++) {
       const u = i * 0.46 - 2.53;
       block(u, 0.69, 6.83, 0.46, 0.28, 0.32, 0x985437);
       block(u, 0.91, 6.83, 0.44, 0.24, 0.34, i % 2 ? leaf : color);
-      block(u, 1.05 + (i % 2) * 0.08, 6.83, 0.18, 0.18, 0.18,
-        [honey, coral, white][i % 3]);
+      block(
+        u,
+        1.05 + (i % 2) * 0.08,
+        6.83,
+        0.18,
+        0.18,
+        0.18,
+        [honey, coral, white][i % 3],
+      );
     }
     for (const u of [-2.1, -1.5, -0.9]) {
       block(u, 0.35, 3.4, 0.6, 0.7, 1.25, wood);
@@ -81,14 +109,17 @@ function build(room, index) {
     mesh.setColorAt(i, new T.Color(tint));
   });
   mesh.position.set(x, 0, 11);
-  scene.add(mesh);
+  (officeGroup.parent ? officeGroup : scene).add(mesh);
   return mesh;
 }
 
 export let roomCount = 0;
 export function restoreRooms(count = 0) {
   const earned = rooms.filter((r) => decisionCount >= r.at).length;
-  const total = Math.max(earned, Number.isInteger(count) && count <= rooms.length ? count : 0);
+  const total = Math.max(
+    earned,
+    Number.isInteger(count) && count <= rooms.length ? count : 0,
+  );
   if (total === roomCount) return;
   while (roomCount > total) {
     const room = rooms[--roomCount];

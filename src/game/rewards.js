@@ -60,7 +60,13 @@ export function reward(message, morale = 0, focus = 0, goal, effects = {}) {
   score.morale = clamp(score.morale + gentle(morale));
   score.focus = clamp(score.focus + gentle(focus));
   score.reputation = clamp(score.reputation + gentle(effects.reputation || 0));
-  score.budget = Math.max(0, score.budget + gentle(effects.budget || 0, "budget"));
+  score.budget = Math.max(
+    0,
+    score.budget +
+      (effects.purchase
+        ? -effects.purchase
+        : gentle(effects.budget || 0, "budget")),
+  );
   function complete(id) {
     if (done.has(id)) return;
     done.add(id);

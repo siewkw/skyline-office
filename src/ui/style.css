@@ -901,3 +901,202 @@ body.photo > :not(canvas.world) {
 body.photo canvas.world {
   cursor: crosshair !important;
 }
+
+:root {
+  --hig-space-half: 4px;
+  --hig-space-1: 8px;
+  --hig-space-2: 16px;
+  --hig-space-3: 24px;
+  --hig-space-4: 32px;
+  --hig-font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    system-ui, sans-serif;
+  --hig-title2: 22px;
+  --hig-headline: 17px;
+  --hig-body: 15px;
+  --hig-subhead: 14px;
+  --hig-footnote: 13px;
+  --hig-caption: 12px;
+  --hig-accent: #0a84ff;
+  --hig-warm: #ffd18a;
+}
+.brand,
+.floor-prompt,
+.floor-transition,
+.cafe-menu,
+.order-toast:not(:empty) {
+  background: rgba(20, 28, 38, 0.78);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-family: var(--hig-font);
+  font-variant-numeric: tabular-nums;
+  color: white;
+  border-radius: 16px;
+}
+.brand small {
+  color: white;
+}
+.brand b {
+  border-radius: 12px;
+}
+.hud[data-floor="cafe"]
+  :is(.dock, #counts, [data-action="inbox"], [data-action="help"]) {
+  display: none;
+}
+.floor-prompt,
+.order-toast,
+.floor-transition {
+  position: fixed;
+  z-index: 6;
+  font-size: var(--hig-body);
+  font-weight: 650;
+  text-align: center;
+}
+.floor-prompt,
+.order-toast {
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  padding: var(--hig-space-1) var(--hig-space-3);
+  border-radius: 999px;
+  box-shadow: 0 4px 24px #10243144;
+}
+.floor-prompt {
+  bottom: calc(25% + env(safe-area-inset-bottom));
+  cursor: pointer;
+  min-height: 44px;
+}
+.floor-prompt:hover {
+  background: #173a37;
+}
+.order-toast {
+  top: 25%;
+  pointer-events: none;
+}
+.floor-transition {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.36s ease;
+  z-index: 9;
+  border-radius: 0;
+  font-size: var(--hig-title2);
+  padding: var(--hig-space-4);
+}
+.floor-transition.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+.cafe-menu {
+  width: min(420px, 92vw);
+  max-height: 90dvh;
+  box-sizing: border-box;
+  padding: var(--hig-space-3);
+  box-shadow: 0 16px 64px #0c141f66;
+}
+.cafe-menu::backdrop {
+  background: #07152766;
+}
+.cafe-menu header,
+.cafe-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cafe-menu strong {
+  font-size: var(--hig-title2);
+}
+#balance {
+  font-size: var(--hig-subhead);
+  margin-top: var(--hig-space-half);
+}
+.cafe-menu h2 {
+  font-size: var(--hig-headline);
+  margin: var(--hig-space-2) 0 var(--hig-space-1);
+}
+.cafe-menu button {
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  background: #ffffff1c;
+  color: white;
+  font: 600 var(--hig-body) var(--hig-font);
+  font-variant-numeric: tabular-nums;
+  padding: 8px 16px;
+  min-height: 44px;
+  text-align: left;
+}
+.cafe-menu [data-order] {
+  width: 100%;
+  margin-top: 4px;
+  background: var(--hig-warm);
+  color: #23201b;
+}
+.cafe-menu button:hover {
+  background: white;
+  color: #182635;
+}
+.cafe-menu button:disabled {
+  background: #283744;
+  color: #e0e5ea;
+  cursor: default;
+}
+.cafe-menu b {
+  white-space: nowrap;
+  font-size: var(--hig-footnote);
+}
+@media (max-width: 520px) {
+  .cafe-menu {
+    padding: var(--hig-space-2);
+  }
+  .floor-prompt {
+    font-size: var(--hig-subhead);
+  }
+  .order-toast {
+    top: 30%;
+    font-size: var(--hig-caption);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floor-transition {
+    transition: none;
+  }
+}
+@media (max-width: 520px) {
+  .brand {
+    gap: 4px;
+    max-width: none;
+    padding: 4px;
+  }
+  .brand b {
+    display: grid;
+    width: 26px;
+    height: 32px;
+    font-size: 14px;
+  }
+  .brand section {
+    display: block;
+  }
+  .brand strong {
+    display: block;
+    white-space: normal;
+    width: 54px;
+    line-height: 14px;
+  }
+  .brand small {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .hud[data-floor="office"] .brand section {
+    display: none;
+  }
+}
+.hud[data-floor="cafe"] .context button {
+  min-height: 44px;
+}

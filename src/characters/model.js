@@ -243,7 +243,7 @@ export function createCharacterModel(color, index, { name = "" } = {}) {
     oval(leg, ink, 0, 0.081 - hip, 0.041, limb * 1.13, 0.081, limb * 1.65);
     return leg;
   });
-  let hand;
+  const hands = [];
   const arms = sides.map((s) => {
     const arm = pivot(model, s * (width + limb * 0.61), shoulder);
     const length = height - 0.01;
@@ -258,7 +258,7 @@ export function createCharacterModel(color, index, { name = "" } = {}) {
       limb * 1.1,
       limb * 0.96,
     );
-    if (s === 1) hand = palm;
+    hands.push(palm);
     return arm;
   });
   const prop = box(0, 0, 0, 1, 1, 1, 0xffffff, model);
@@ -273,7 +273,7 @@ export function createCharacterModel(color, index, { name = "" } = {}) {
     grip.visible = drink.visible = coffee;
     const arm = arms[1];
     prop.position
-      .copy(hand.position)
+      .copy(hands[1].position)
       .applyQuaternion(arm.quaternion)
       .add(arm.position);
     prop.position.z += coffee ? 0.16 : limb + 0.024;
@@ -281,5 +281,5 @@ export function createCharacterModel(color, index, { name = "" } = {}) {
     else if (coffee) prop.position.y += 0.053;
     else if (state === "papers") prop.position.y += limb;
   }
-  return { model, legs, arms, prop, pose };
+  return { model, legs, arms, hands, prop, pose };
 }

@@ -1,20 +1,27 @@
+import {
+  registerFloor,
+  transitionToFloor,
+  getActiveFloor,
+  updateFloor,
+} from "./floors/registry";
+import { office } from "./floors/office";
+import { cafe } from "./floors/cafe";
+import { floorUI } from "./ui/floors";
 import { updateDay } from "./game/day";
 import { sample, resetSamples, level } from "./scene/quality";
-import { moments } from "./game/moments";
-import { updateCat } from "./characters/pet";
-import { updateDecor } from "./furniture/decor";
 import { restore, autosave, save } from "./game/save";
 import { updateAtmosphere, climate } from "./scene/atmosphere";
 import { soundscape, thunder, mute } from "./audio/soundscape";
 
 import { selectedPerson } from "./ui/panels";
 import { hud } from "./ui/hud";
-import { life, staff } from "./characters/life";
+import { staff } from "./characters/life";
 import "./furniture/interior";
-import { updateChristmas } from "./scene/christmas";
-import { tick } from "./characters/people";
 import { draw, renderer } from "./controls/view";
 if (!new URLSearchParams(location.search).has("fresh")) restore();
+registerFloor(office);
+registerFloor(cafe);
+transitionToFloor("office");
 window.addEventListener("pagehide", () => save());
 window.addEventListener(
   "click",
@@ -41,18 +48,15 @@ let last, start, frames, request;
 function frame(ms) {
   const dt = Math.max(0, Math.min(0.1, (ms - last) / 1000));
   last = ms;
-  const previousHour = climate.hour;
-  updateAtmosphere(dt, thunder);
-  updateDay(previousHour);
-  if (updateChristmas(ms / 1000) && renderer) renderer.shadowMap.needsUpdate = true;
-  life(dt, ms / 1000);
-  tick(dt, ms / 1000);
-  moments(dt, ms / 1000);
-  updateCat(dt, ms / 1000);
-  updateDecor(ms / 1000);
-  soundscape(staff, climate.weather);
-
-  draw(selectedPerson());
+  const inOffice = getActiveFloor().id === "office";
+  if (inOffice) {
+    const previousHour = climate.hour;
+    updateAtmosphere(dt, thunder);
+    updateDay(previousHour);
+  }
+  floorUI(updateFloor(dt, ms / 1000, { renderer }));
+  soundscape(inOffice ? staff : [], climate.weather);
+  draw(inOffice ? selectedPerson() : undefined);
   hud(dt);
   autosave(dt);
   frames++;

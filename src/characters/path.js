@@ -21,7 +21,8 @@ for (let i = 0; i < N; i++)
     Z(i) < (X(i) < -5.25 ? -15.5 : -10.5)
   )
     blocked[i] = 1;
-let left = 0, right = 0;
+let left = 0,
+  right = 0;
 export function setTerrace(min, max) {
   left = min;
   right = max;
@@ -29,15 +30,30 @@ export function setTerrace(min, max) {
 export function onTerrace(x, z) {
   return x >= left + 0.4 && x <= right - 0.4 && z <= 17.5;
 }
+export const officeGrid = { blocked, seats: new Map() };
+let active = officeGrid;
+export function useGrid(grid) {
+  active = grid;
+}
+export function createGrid([left, right, back, front], rectangles, chairs) {
+  const grid = { blocked: new Uint8Array(N), seats: new Map() };
+  for (let i = 0; i < N; i++)
+    if (X(i) < left || X(i) > right || Z(i) < back || Z(i) > front)
+      grid.blocked[i] = 1;
+  for (const rect of rectangles) obstacle(...rect, grid.blocked);
+  for (const chair of chairs) seat(chair.x, chair.z, grid.seats);
+  return grid;
+}
 export function route(p, x, z, sitting = false) {
+  const { blocked, seats } = active;
   const start = Math.round((p.z + 16) * 4) * W + Math.round((p.x + 17) * 4);
   const end = sitting
     ? Math.round((z + 16) * 4) * W + Math.round((x + 17) * 4)
     : -1;
   const closed = (i) =>
     blocked[i] ||
-    (Z(i) > 10.5 && !onTerrace(X(i), Z(i))) ||
-    furnishings[i] ||
+    (active === officeGrid &&
+      ((Z(i) > 10.5 && !onTerrace(X(i), Z(i))) || furnishings[i])) ||
     (seats.has(i) && seats.get(i) !== seats.get(start) && seats.get(i) !== end);
   const prev = new Int32Array(N).fill(-1),
     queue = [start];
@@ -70,8 +86,7 @@ export function route(p, x, z, sitting = false) {
 }
 
 // Chairs occupy the grid except when entering or leaving that specific seat.
-const seats = new Map();
-export function seat(x, z) {
+export function seat(x, z, seats = officeGrid.seats) {
   const center = Math.round((z + 16) * 4) * W + Math.round((x + 17) * 4);
   for (let i = 0; i < N; i++)
     if (Math.abs(X(i) - x) < 0.5 && Math.abs(Z(i) - z) < 0.5)

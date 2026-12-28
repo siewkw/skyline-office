@@ -1,3 +1,4 @@
+import { getActiveFloor, transitionToFloor } from "../floors/registry";
 import { cozy as settings, photo } from "../game/cozy";
 import { takeRecap } from "../game/day";
 import { rooms, roomCount } from "../furniture/rooms";
@@ -235,7 +236,7 @@ function cozy() {
  <h3>Quality</h3>${choices("quality", qualities, quality)}
  <h3>Time of day</h3>${choices("time", ["auto", "Morning", "Afternoon", "Sunset", "Night"], climate.autoTime ? "auto" : phase())}
  <h3>Weather</h3>${choices("weather", ["auto", ...weathers], climate.autoWeather ? "auto" : climate.weather)}
- <h3>Through reception</h3>${rooms.map((r, i) => '<p>' + r.name + ' · ' + (i < roomCount ? 'Open' : r.at + ' decisions') + '</p>').join("")}
+ <h3>Through reception</h3>${rooms.map((r, i) => "<p>" + r.name + " · " + (i < roomCount ? "Open" : r.at + " decisions") + "</p>").join("")}
  <h3>CEO suite</h3>${button("decor", "Decorate office", true)} <footer><small>${progress.status}</small>${confirming ? button("resetYes", "Confirm reset?", true) + button("cancel", "Cancel") : button("reset", "Reset progress")}</footer>`;
 }
 overlay.oninput = (e) => {
@@ -249,11 +250,13 @@ function recapCard() {
   function delta(key) {
     const n = end[key] - start[key];
     if (n === 0) return "no change";
-    return (n > 0 ? "+" : n < 0 ? "−" : "") +
-      (key === "budget" ? money(Math.abs(n)) : Math.abs(n));
+    return (
+      (n > 0 ? "+" : n < 0 ? "−" : "") +
+      (key === "budget" ? money(Math.abs(n)) : Math.abs(n))
+    );
   }
   return `<h2>Good evening, Adrian</h2>
-    <h3>Decisions · ${count}</h3>${decisions.map(line => "<p>" + line + "</p>").join("")}
+    <h3>Decisions · ${count}</h3>${decisions.map((line) => "<p>" + line + "</p>").join("")}
     <h3>Team mood</h3><p>Morale ${start.morale} → ${end.morale} · Focus ${start.focus} → ${end.focus}</p>
     <h3>Company</h3><p>Budget ${delta("budget")} · Reputation ${delta("reputation")}</p>
     <h3>Goals done · ${goals.length}</h3><p>${goals.join(" · ") || "None today"}</p>
@@ -262,7 +265,8 @@ function recapCard() {
 }
 function content() {
   switch (page) {
-    case "recap": return recapCard();
+    case "recap":
+      return recapCard();
     case "inbox":
       return inbox();
     case "decision":
@@ -286,7 +290,7 @@ function content() {
     case "cozy":
       return cozy();
     case "help":
-      return `<p>You’re Adrian, CEO of Floor 38. Tap or click the floor to walk, a seat to sit, or a person to open their menu. Either mouse button works. On touch, hold to walk even over a person or seat. Pinch or scroll to zoom.</p><p>Choose Stand or a new destination to get up. Find your suite at the back left, the pantry in the middle and the glass meeting room on the right.</p><p>Counts cover 14 staff. Approve red-dot drafts before colleagues finish independently. Tap a dashboard for the roster. Meet VIPs at reception and check Goals for today’s list.</p><p>Ivy announces CEO requests. Inbox holds three. Meet at your desk or open the gold pill. Later buys time, but requests expire after four minutes. Draw or hold to sign documents, then confirm. Watch Budget and Reputation in Overview.</p><p>Open Cozy to decorate your office, set time of day, weather and lo-fi volume. Tap Mochi for a morale boost. Progress autosaves in this browser. Most staff return at 7 am.</p>`;
+      return `<p>You’re Adrian, CEO of Floor 38. Tap or click the floor to walk, a seat to sit, or a person to open their menu. Either mouse button works. On touch, hold to walk even over a person or seat. Pinch or scroll to zoom.</p><p>Choose Stand or a new destination to get up. Tap the brass stairs beside the lounge to visit Skyline Cafe. Tap the cafe counter to order drinks and pastries. Find your suite at the back left, the pantry in the middle and the glass meeting room on the right.</p><p>Counts cover 14 staff. Approve red-dot drafts before colleagues finish independently. Tap a dashboard for the roster. Meet VIPs at reception and check Goals for today’s list.</p><p>Ivy announces CEO requests. Inbox holds three. Meet at your desk or open the gold pill. Later buys time, but requests expire after four minutes. Draw or hold to sign documents, then confirm. Watch Budget and Reputation in Overview.</p><p>Open Cozy to decorate your office, set time of day, weather and lo-fi volume. Tap Mochi for a morale boost. Progress autosaves in this browser. Most staff return at 7 am.</p>`;
     case "goals":
       return (
         `<p>★ 9/9 ${bonusGranted ? "bonus earned" : "bonus"} · +5 Morale · +3 Rep</p>` +
@@ -432,6 +436,10 @@ export function action(key) {
     if (cmd === "christmas" || cmd === "snow") seasonal[cmd] = index === "on";
     if (cmd === "quality") setQuality(index);
     if (key === "resetYes" && confirming) {
+      transitionToFloor("office");
+      for (const item of Object.values(player.held ?? {}))
+        item.removeFromParent();
+      delete player.held;
       sim.stand();
       progress.reset();
       return open();
@@ -530,6 +538,7 @@ export function action(key) {
   open();
 }
 export function refresh() {
+  if (getActiveFloor()?.id === "cafe" && page !== "cozy") return;
   if (photo.active) return;
   if (!page && (recap = takeRecap())) return open("recap");
   if (page === "cozy") {

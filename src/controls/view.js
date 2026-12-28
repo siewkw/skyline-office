@@ -1,3 +1,4 @@
+import { getActiveFloor } from "../floors/registry";
 import { photo } from "../game/cozy";
 import { onTerrace } from "../characters/path";
 import { cat, petCat } from "../characters/pet";
@@ -12,6 +13,7 @@ import { scene, sun } from "../scene/world";
 import { player } from "../characters/people";
 export const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 180);
 export let renderer;
+let floorAction;
 let canvas, size, narrow, applied, onOpen;
 export const viewport = { width: 0, height: 0 };
 function configure() {
@@ -77,6 +79,7 @@ export const ring = new T.Mesh(
   new T.MeshBasicMaterial({ color: 0x00ffcc }),
 );
 ring.rotation.x = -Math.PI / 2;
+ring.userData.shared = true;
 scene.add(ring);
 ring.visible = false;
 export function ray(e) {
@@ -96,11 +99,19 @@ export function walk(e) {
     new T.Plane(new T.Vector3(0, 1, 0), 0),
     new T.Vector3(),
   );
+  if (!hit) return;
+  const floor = getActiveFloor();
+  const [left, right, back, front] = floor.bounds;
   if (
-    !hit ||
-    Math.abs(hit.x) > 17 ||
-    (hit.z > 11 && !onTerrace(hit.x, hit.z)) ||
-    hit.z < (hit.x < -5 ? -16 : -11)
+    hit.x < left - 0.5 ||
+    hit.x > right + 0.5 ||
+    hit.z < back - 0.5 ||
+    hit.z > front + 0.5
+  )
+    return;
+  if (
+    floor.id === "office" &&
+    ((hit.z > 11 && !onTerrace(hit.x, hit.z)) || (hit.x >= -5 && hit.z < -11))
   )
     return;
   walkTo(hit.x, hit.z);
@@ -141,7 +152,7 @@ export function draw(focus = player) {
     hover();
   previousFocus = focus;
   if (applied !== level) configure();
-  if (updateBatches() || !lastSun.equals(sun.position)) {
+  if (updateBatches(getActiveFloor().actors) || !lastSun.equals(sun.position)) {
     renderer.shadowMap.needsUpdate = true;
     lastSun.copy(sun.position);
   }
@@ -157,6 +168,8 @@ export function draw(focus = player) {
 }
 function pick(e) {
   const r = ray(e);
+  if (getActiveFloor().id !== "office")
+    return r.intersectObjects(targets)[0]?.object.userData;
   const meshes = [];
   for (const { model } of people)
     model.traverseVisible((child) => {
@@ -172,7 +185,7 @@ function pick(e) {
   )
     return { cat };
   let root = body?.object;
-  while (root && root.parent !== scene) root = root.parent;
+  while (root && !people.some((a) => a.model === root)) root = root.parent;
   const person = people.find((a) => a.model === root);
   // Feet and chair arms remain seat targets beneath a seated colleague.
   if (
@@ -189,15 +202,22 @@ window.addEventListener("keydown", (e) => {
     photo.exit();
   }
 });
-export function controls(open) {
+export function controls(open, handleFloor = floorAction) {
+  floorAction = handleFloor;
   onOpen = open;
   if (!canvas) return;
   function interact(e) {
     const hit = pick(e);
+    if (hit?.portal || hit?.menu) return floorAction(hit);
     if (hit?.cat) return petCat();
     if (hit?.person) return open("person", hit.person);
     if (hit?.screen) return open("overview");
-    if (hit?.seatId) return sit(seats.find((s) => s.id === hit.seatId));
+    if (hit?.seatId) {
+      const seat = seats.find((s) => s.id === hit.seatId);
+      const visitor = getActiveFloor().visitors?.find((a) => a.seat === seat);
+      if (visitor) visitor.go(-2, -4.25, "order", 1, Math.PI);
+      return sit(seat);
+    }
     walk(e);
   }
   canvas.oncontextmenu = (e) => e.preventDefault();
@@ -238,9 +258,15 @@ export function controls(open) {
     const previous = pointers.get(e.pointerId);
     if (photo.active && pointers.size === 1) {
       const scale = size / viewport.height;
-      const shift = new T.Vector3(previous.clientX - e.clientX, e.clientY - previous.clientY, 0);
+      const shift = new T.Vector3(
+        previous.clientX - e.clientX,
+        e.clientY - previous.clientY,
+        0,
+      );
       // Translate in camera space, then constrain the shot to the office.
-      framing.add(shift.multiplyScalar(scale).applyQuaternion(camera.quaternion));
+      framing.add(
+        shift.multiplyScalar(scale).applyQuaternion(camera.quaternion),
+      );
       framing.clampLength(0, 36);
     }
     pointers.set(e.pointerId, e);

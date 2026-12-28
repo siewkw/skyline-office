@@ -1,3 +1,5 @@
+import { getActiveFloor } from "../floors/registry";
+import { floorAction } from "./floors";
 import { photo } from "../game/cozy";
 import { caps } from "../game/moments";
 import { cat } from "../characters/pet";
@@ -63,7 +65,7 @@ ui.onclick = (e) => {
   const key = control?.dataset.action;
   if (key) action(key);
 };
-controls(open);
+controls(open, floorAction);
 const info = ui.querySelector("small"),
   context = ui.querySelector(".context"),
   toast = ui.querySelector(".toast");
@@ -99,7 +101,7 @@ function sync(dt) {
     "Morale " + score.morale,
     "Focus " + score.focus,
     "Rep " + score.reputation,
-    "Budget " + money(score.budget, true),
+    "Budget " + money(score.budget, getActiveFloor().id === "office"),
   ];
   ui.querySelectorAll(".scores button").forEach((el, i) => {
     const value = values[i] + " " + trend(el.dataset.stat);
@@ -107,34 +109,38 @@ function sync(dt) {
   });
   const r = queue.find((q) => q.called) || queue.find((q) => q.snooze <= 0);
   const actions =
-    (r && !document.querySelector(".sheet.decision,.sheet.signing")
-      ? button(
-          "view-" + r.id,
-          r.asker.name.split(" ")[0] +
-            ": " +
-            (requestStatus(r) === "Waiting"
-              ? r.scenario.title
-              : requestStatus(r)) +
-            " · Open",
-          true,
-        )
-      : "") +
-    (!chat &&
-    r?.spot &&
-    (r.asker.state === "walk" || (r.called && player.state === "walk"))
-      ? button("skip-" + r.id, "Skip walk")
-      : "") +
-    (chat && !chat.ready
-      ? "<span>Waiting for " +
-        chat.person.name.split(" ")[0] +
-        " to walk in…</span>" +
-        button("skipChat", "Skip walk")
-      : delivery
-        ? "<span>Coffee on its way</span>"
-        : "") +
-    (meeting && !meeting.joined ? button("join", "Join") : "") +
-    (meeting?.called ? button("end", "End") : "") +
-    (player.state === "sit" ? button("stand", "Stand") : "");
+    getActiveFloor().id !== "office"
+      ? player.state === "sit"
+        ? button("stand", "Stand")
+        : ""
+      : (r && !document.querySelector(".sheet.decision,.sheet.signing")
+          ? button(
+              "view-" + r.id,
+              r.asker.name.split(" ")[0] +
+                ": " +
+                (requestStatus(r) === "Waiting"
+                  ? r.scenario.title
+                  : requestStatus(r)) +
+                " · Open",
+              true,
+            )
+          : "") +
+        (!chat &&
+        r?.spot &&
+        (r.asker.state === "walk" || (r.called && player.state === "walk"))
+          ? button("skip-" + r.id, "Skip walk")
+          : "") +
+        (chat && !chat.ready
+          ? "<span>Waiting for " +
+            chat.person.name.split(" ")[0] +
+            " to walk in…</span>" +
+            button("skipChat", "Skip walk")
+          : delivery
+            ? "<span>Coffee on its way</span>"
+            : "") +
+        (meeting && !meeting.joined ? button("join", "Join") : "") +
+        (meeting?.called ? button("end", "End") : "") +
+        (player.state === "sit" ? button("stand", "Stand") : "");
   if (context.source !== actions) {
     context.innerHTML = actions;
     context.source = actions;
@@ -192,9 +198,21 @@ let skip = false,
   countTimer = 0;
 export function hud(dt) {
   if (photo.active) return;
+  const floor = getActiveFloor(),
+    office = floor.id === "office";
+  if (ui.dataset.floor !== floor.id) {
+    ui.dataset.floor = floor.id;
+    ui.querySelector(".brand b").textContent = floor.number;
+    ui.querySelector(".brand").setAttribute(
+      "aria-label",
+      floor.number + " · " + floor.name,
+    );
+    ui.querySelector(".brand strong").textContent = floor.name;
+    update = 0;
+  }
   sync(dt);
   countTimer -= dt;
-  for (const a of people) if (a.ttl > 0) a.ttl -= dt;
+  for (const a of floor.actors) if (a.ttl > 0) a.ttl -= dt;
   skip = !skip;
   if (!skip) return;
   if (countTimer <= 0) {
@@ -208,8 +226,12 @@ export function hud(dt) {
   }
   // A tap selects Mochi for the two-second purr and hearts.
   const showPet = preferences.showAllNames || hovered === cat || cat.happy > 0;
-  if (placeTag(petTag, cat, 1.13, showPet)) {
-    const line = cat.happy ? "Purr…" : cat.state === "nap" ? "z z z" : undefined;
+  if (placeTag(petTag, cat, 1.13, office && showPet)) {
+    const line = cat.happy
+      ? "Purr…"
+      : cat.state === "nap"
+        ? "z z z"
+        : undefined;
     if (petTag.dataset.line !== line) {
       if (line) petTag.dataset.line = line;
       else delete petTag.dataset.line;
@@ -221,15 +243,20 @@ export function hud(dt) {
         petTag.firstElementChild.textContent = hearts;
     }
   }
-  updateScreens(totals, colors, staff, people.length - staff.length - 1);
-  const current = crisisTime > 0 ? "Handling crisis" : status;
+  if (office)
+    updateScreens(totals, colors, staff, people.length - staff.length - 1);
+  const current = !office
+    ? floor.subtitle
+    : crisisTime > 0
+      ? "Handling crisis"
+      : status;
   if (info.textContent !== current) info.textContent = current;
   for (const [a, node] of tags)
-    if (!people.includes(a)) {
+    if (!floor.actors.includes(a)) {
       node.remove();
       tags.delete(a);
     }
-  for (const a of people) {
+  for (const a of floor.actors) {
     if (!tags.has(a)) {
       const tag = document.createElement("div");
       tag.textContent = a.name;

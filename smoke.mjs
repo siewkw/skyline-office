@@ -482,7 +482,8 @@ try {
     assert(suite(id).visible);
     for (const part of suite(id).children) {
       const bounds = new Box3().setFromObject(part);
-      for (const piece of seasonalPieces) assert(!bounds.intersectsBox(piece), id);
+      for (const piece of seasonalPieces)
+        assert(!bounds.intersectsBox(piece), id);
     }
   }
   seasonal.christmas = false;
@@ -544,9 +545,19 @@ try {
     const desktop = caps(1280);
     if (quality === "low") assert.deepEqual(desktop, minimum);
     if (quality === "medium")
-      assert.deepEqual(desktop, { steam: 4, confetti: 24, drops: 2, hearts: 2 });
+      assert.deepEqual(desktop, {
+        steam: 4,
+        confetti: 24,
+        drops: 2,
+        hearts: 2,
+      });
     if (quality === "high")
-      assert.deepEqual(desktop, { steam: 6, confetti: 40, drops: 3, hearts: 3 });
+      assert.deepEqual(desktop, {
+        steam: 6,
+        confetti: 40,
+        drops: 3,
+        hearts: 3,
+      });
   }
   graphics.setQuality("auto");
   rewards.recordDecision(
@@ -746,16 +757,29 @@ try {
     for (let i = 1; i <= 10; i++) {
       const r = d.enqueue(rootScenarios[i]);
       assert(d.resolveDecision(r, r.scenario.choices[0], true));
-      assert.equal(wing.roomCount, wing.rooms.filter(room => room.at <= i).length);
+      assert.equal(
+        wing.roomCount,
+        wing.rooms.filter((room) => room.at <= i).length,
+      );
     }
-    assert.equal(rewards.notices.filter(s => s.startsWith("Unlocked by")).length, 4);
+    assert.equal(
+      rewards.notices.filter((s) => s.startsWith("Unlocked by")).length,
+      4,
+    );
     for (const { seat, mesh } of wing.rooms) {
       assert(mesh.visible && mesh.isInstancedMesh && !mesh.castShadow);
-      assert.deepEqual(route({ x: 0, z: 0 }, seat.x, seat.approach)[0],
-        [seat.x, seat.approach]);
-      assert.deepEqual(route({ x: seat.x, z: seat.approach }, 0, 10)[0], [0, 10]);
+      assert.deepEqual(route({ x: 0, z: 0 }, seat.x, seat.approach)[0], [
+        seat.x,
+        seat.approach,
+      ]);
+      assert.deepEqual(
+        route({ x: seat.x, z: seat.approach }, 0, 10)[0],
+        [0, 10],
+      );
     }
-    const { finishWalk } = await server.ssrLoadModule("/src/characters/people.js");
+    const { finishWalk } = await server.ssrLoadModule(
+      "/src/characters/people.js",
+    );
     sim.sit(wing.rooms[3].seat);
     finishWalk(player);
     assert.equal(player.state, "sit");
@@ -763,7 +787,12 @@ try {
     cozy.chill = true;
     Object.assign(score, initial.score);
     rewards.reward("Loss", -10, -6, null, { reputation: -8, budget: -20000 });
-    assert.deepEqual(score, { morale: 74, focus: 78, reputation: 72, budget: 247000 });
+    assert.deepEqual(score, {
+      morale: 74,
+      focus: 78,
+      reputation: 72,
+      budget: 247000,
+    });
     const waiting = d.enqueue(rootScenarios[0]);
     d.decisions(300);
     assert(queue.includes(waiting));
@@ -772,7 +801,7 @@ try {
     progress.save(storage);
     const nightly = storage[progress.key];
     progress.reset(storage);
-    assert(!cozy.chill && !seats.some(s => s.room));
+    assert(!cozy.chill && !seats.some((s) => s.room));
     assert(player.p.z <= 10.5 && !player.seat);
     storage[progress.key] = nightly;
     assert(progress.restore(storage));
@@ -792,8 +821,12 @@ try {
     assert(!photo.active && !classes.has("photo"));
     photo.enter();
     const createElement = document.createElement;
-    const link = { click() { this.clicked = true; } };
-    document.createElement = tag => {
+    const link = {
+      click() {
+        this.clicked = true;
+      },
+    };
+    document.createElement = (tag) => {
       assert.equal(tag, "a");
       return link;
     };
@@ -828,7 +861,9 @@ try {
     daily.updateDay(19.99);
     assert(daily.takeRecap());
     assert(!daily.takeRecap());
-    console.log("Batch 3 room paths, recap, Chill, photo and persistence passed");
+    console.log(
+      "Batch 3 room paths, recap, Chill, photo and persistence passed",
+    );
 
     const oldSave = { ...initial, done: [0, 1, 2, 3, 4, 5, 6, 7] };
     delete oldSave.chill;
@@ -857,6 +892,104 @@ try {
     delete globalThis.document;
     delete globalThis.window;
   }
+
+  const floors = await server.ssrLoadModule("/src/floors/registry.js");
+  const { office } = await server.ssrLoadModule("/src/floors/office.js");
+  const { cafe } = await server.ssrLoadModule("/src/floors/cafe.js");
+  const { purchase } = await server.ssrLoadModule("/src/floors/orders.js");
+  const picking = await server.ssrLoadModule("/src/furniture/seats.js");
+  const { finishWalk } = await server.ssrLoadModule(
+    "/src/characters/people.js",
+  );
+  floors.registerFloor(office);
+  floors.registerFloor(cafe);
+  assert.deepEqual(
+    floors.listFloors().map((f) => f.number),
+    [38, 39],
+  );
+  assert(floors.transitionToFloor("office"));
+  assert(!floors.transitionToFloor("unknown"));
+  const hq = floors.getActiveFloor();
+  const shop = floors.getFloor("cafe");
+  const staffPositions = team.map((a) => a.p.clone());
+  const changeFloor = (from, to) => {
+    const stairs = from.portals[0];
+    assert.equal(stairs.to, to.id);
+    sim.walkTo(stairs.x, stairs.z);
+    assert.deepEqual(player.path[0], [stairs.x, stairs.z]);
+    finishWalk(player);
+    assert(floors.transitionToFloor(stairs.to));
+    assert(!from.group.visible && to.group.visible);
+    assert.equal(floors.getActiveFloor(), to);
+    assert.equal(picking.seats, to.seats);
+    assert.equal(picking.targets, to.interactables);
+    const back = to.portals[0];
+    assert(
+      Math.hypot(player.p.x - back.x, player.p.z - back.z) > back.exitRadius,
+    );
+    assert(!player.path.length && !player.seat);
+  };
+  changeFloor(hq, shop);
+  // Moving directly into the return zone must not bounce the player back.
+  const back = shop.portals[0];
+  player.p.set(back.x, 0, back.z);
+  for (let i = 0; i < 22; i++) assert(!floors.updateFloor(0.05, i * 0.05));
+  player.p.set(shop.spawn.x, 0, shop.spawn.z);
+  assert(!floors.updateFloor(0.05, 1.2));
+  player.p.set(back.x, 0, back.z);
+  assert.equal(floors.updateFloor(0.05, 1.25), back);
+  player.p.set(shop.spawn.x, 0, shop.spawn.z);
+  assert.equal(shop.seats.length, 14);
+  assert.equal(shop.visitors.length, 6);
+  assert(shop.interactables.some((m) => m.userData.menu));
+  for (const seat of shop.seats) {
+    sim.sit(seat);
+    assert.deepEqual(player.path[0], [seat.x, seat.z]);
+    finishWalk(player);
+    assert.equal(player.state, "sit");
+    sim.stand();
+    finishWalk(player);
+  }
+  const { cozy } = await server.ssrLoadModule("/src/game/cozy.js");
+  cozy.chill = true;
+  score.budget = 50;
+  score.morale = 70;
+  assert(purchase(2) && purchase(4) && purchase(0));
+  assert.equal(score.budget, 12);
+  assert.equal(score.morale, 73);
+  assert(!purchase(5));
+  assert.equal(score.budget, 12);
+  assert.equal(player.held.drink.userData.order, "Americano");
+  assert.equal(player.held.pastry.userData.order, "Butter Croissant");
+  assert.equal(player.model.children.filter((m) => m.userData.order).length, 2);
+  const relaxed = new Set();
+  for (let i = 0; i < 800; i++) {
+    assert(!floors.updateFloor(0.05, i * 0.05, {}));
+    for (const guest of shop.visitors)
+      if (
+        guest.state === "sit" &&
+        Object.values(guest.held).some((m) => m.visible)
+      )
+        relaxed.add(guest);
+  }
+  assert.equal(relaxed.size, 6);
+  assert(team.every((a, i) => a.p.equals(staffPositions[i])));
+  seasonal.christmas = false;
+  shop.update(0.05, 41);
+  assert(!shop.holiday.visible);
+  const sceneCount = world.scene.children.length;
+  changeFloor(shop, hq);
+  assert(!player.held.drink.visible);
+  for (let i = 0; i < 3; i++) {
+    changeFloor(hq, shop);
+    changeFloor(shop, hq);
+  }
+  assert.equal(world.scene.children.length, sceneCount);
+  assert.equal(picking.seats, seats);
+  assert.equal(picking.targets, targets);
+  console.log(
+    "Floor registry, round trips, cafe orders, seats and guests passed",
+  );
 } finally {
   await server.close();
 }

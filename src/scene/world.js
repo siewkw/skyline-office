@@ -1,6 +1,7 @@
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
 import { obstacle } from "../characters/path";
+export const officeGroup = new T.Group();
 export const scene = new T.Scene(),
   dark = 0x263747,
   white = 0xfffaf1,

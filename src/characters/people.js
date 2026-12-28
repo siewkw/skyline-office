@@ -1,15 +1,22 @@
 import { createCharacterModel } from "./model";
-import { scene, desks } from "../scene/world";
+import { scene, desks, officeGroup } from "../scene/world";
 import { route } from "./path";
 export const people = [];
-export function person(name, x, z, color) {
-  const { model, legs, arms, prop, pose } = createCharacterModel(
+export function person(
+  name,
+  x,
+  z,
+  color,
+  roster = people,
+  parent = officeGroup.parent ? officeGroup : scene,
+) {
+  const { model, legs, arms, hands, prop, pose } = createCharacterModel(
     color,
-    people.length,
+    roster.length,
     { name },
   );
   const p = model.position;
-  scene.add(model);
+  parent.add(model);
   p.set(x, 0, z);
   const a = {
     angle: 0,
@@ -18,6 +25,7 @@ export function person(name, x, z, color) {
     cup: 0,
     mood: 72,
     arms,
+    hands,
     prop,
     pose,
     name,
@@ -44,7 +52,7 @@ export function person(name, x, z, color) {
       Object.assign(this, { state: "walk", next, wait: duration, angle });
     },
   };
-  people.push(a);
+  roster.push(a);
   return a;
 }
 export const player = person("Adrian (CEO)", 0, -1.5, 0x214baa);
@@ -61,8 +69,8 @@ export const team = desks.map(([x, z], i) =>
 const seatedStates = ["work", "meeting", "relax", "sit", "office"];
 const animatedStates = ["present", "play", "mop"];
 const carryingStates = ["papers", "mop", "empty", "play"];
-export function tick(dt, t) {
-  for (const a of people) {
+export function tick(dt, t, roster = people) {
+  for (const a of roster) {
     if (a.path.length) {
       const [x, z] = a.path.at(-1),
         dx = x - a.p.x,
@@ -121,8 +129,32 @@ export function tick(dt, t) {
       for (const arm of a.arms) arm.rotation.x = -2.82 + 0.18 * Math.sin(t * 4);
     if (a.state === "water") a.arms[1].rotation.x = -1.2;
     if (coffee || a.state === "papers") a.arms[1].rotation.x = -1.38;
+    if (a.held)
+      for (const item of Object.values(a.held)) {
+        if (!item.visible) continue;
+        const arm = a.arms[item.userData.arm];
+        arm.rotation.set(-1.38, 0, 0);
+        item.position
+          .copy(a.hands[item.userData.arm].position)
+          .applyQuaternion(arm.quaternion)
+          .add(arm.position);
+        item.position.z += 0.14;
+        item.position.y += 0.06;
+      }
     if (a.turn > 0) {
       a.turn -= dt;
+      if (a.held)
+        for (const item of Object.values(a.held)) {
+          if (!item.visible) continue;
+          const arm = a.arms[item.userData.arm];
+          arm.rotation.set(-1.38, 0, 0);
+          item.position
+            .copy(a.hands[item.userData.arm].position)
+            .applyQuaternion(arm.quaternion)
+            .add(arm.position);
+          item.position.z += 0.14;
+          item.position.y += 0.06;
+        }
       if (a.turn > 0)
         a.model.rotation.y = Math.atan2(player.p.x - a.p.x, player.p.z - a.p.z);
       else if (a.state !== "walk") a.model.rotation.y = a.angle;

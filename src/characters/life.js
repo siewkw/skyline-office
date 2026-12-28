@@ -10,7 +10,7 @@ import {
   finishShift,
 } from "../game/decisions";
 import { player, people, person, team } from "./people";
-import { scene, desks, box, blue } from "../scene/world";
+import { desks, box, blue } from "../scene/world";
 import { ball } from "../furniture/interior";
 import { seats } from "../furniture/seats";
 import { done, reward } from "../game/rewards";
@@ -84,7 +84,7 @@ function visits(dt) {
       g.go(count % 2 ? 7.5 : 10.5, 3, "visit", 24, pi);
     else if (g.state === "visit") g.go(0, 10.5, "exit", 0);
     else {
-      scene.remove(g.model);
+      g.model.removeFromParent();
       people.splice(people.indexOf(g), 1);
       guests.splice(guests.indexOf(g), 1);
     }
@@ -402,6 +402,7 @@ export function sit(s) {
   if (s.z === -10)
     staff.filter((a) => visiting(a)?.spot === s.x).forEach(interruptVisit);
   if (s.sofa) player.path.unshift([s.x, s.z]);
+  if (s.cafe) return;
   const owner =
     staff[desks.findIndex(([x, z]) => x === s.x && z === s.z)] ||
     (s.x === -3 && s.z === 0 ? secretary : null);

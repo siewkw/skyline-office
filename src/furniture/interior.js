@@ -170,6 +170,7 @@ for (const [x, z] of [
   target(x, 1.94, z, 3.56, 1.93, 0.16);
 target(11.5, 2, -10.7, 5, 2.4, 0.16);
 // Batch repeated geometry to keep draw calls low
+const paint = new T.MeshStandardMaterial();
 const casters = new Map(),
   details = new Map();
 for (const mesh of [...scene.children]) {
@@ -186,8 +187,12 @@ for (const mesh of [...scene.children]) {
     mesh.position.y > 0.04 && Math.max(x * y, y * z, x * z) >= 0.35
       ? casters
       : details;
-  if (!batches.has(mesh.material)) batches.set(mesh.material, []);
-  batches.get(mesh.material).push(mesh);
+  const material =
+    mesh.material.emissive?.getHex() === 0 && !mesh.material.map
+      ? paint
+      : mesh.material;
+  if (!batches.has(material)) batches.set(material, []);
+  batches.get(material).push(mesh);
   scene.remove(mesh);
 }
 export const planterBatches = [];
@@ -203,7 +208,10 @@ for (const batches of [casters, details])
       );
       planterBatches.push({ batch, leaves });
     }
-    list.forEach((m, i) => batch.setMatrixAt(i, m.matrix));
+    list.forEach((m, i) => {
+      batch.setMatrixAt(i, m.matrix);
+      if (mat === paint) batch.setColorAt(i, m.material.color);
+    });
     list.length = 0;
     batch.receiveShadow = true;
     batch.castShadow = batches === casters;

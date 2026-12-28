@@ -18,6 +18,7 @@ function collect(actor) {
   actor.model.traverse((mesh) => {
     if (
       !mesh.isMesh ||
+      mesh.userData.order ||
       mesh === actor.prop ||
       mesh.parent === actor.prop ||
       !mesh.material.isMeshStandardMaterial ||
@@ -63,11 +64,12 @@ function grow(group) {
   }
   batch.castShadow = group.cast;
   batch.frustumCulled = false;
+  batch.userData.shared = true;
   scene.add(batch);
   group.batch = batch;
 }
 
-export function updateBatches() {
+export function updateBatches(roster = people) {
   let shadowChanged = false;
   for (const g of batches) {
     if (!g.batch) continue;
@@ -76,8 +78,9 @@ export function updateBatches() {
     g.moved = false;
     g.recolored = false;
   }
-  for (let i = 0; i < people.length + extras.length; i++) {
-    const actor = i < people.length ? people[i] : extras[i - people.length];
+  const count = roster.length + (roster === people ? extras.length : 0);
+  for (let i = 0; i < count; i++) {
+    const actor = i < roster.length ? roster[i] : extras[i - roster.length];
     if (!actor.model.visible) continue;
     actor.model.updateMatrixWorld();
     for (const { mesh, group } of parts.get(actor) ?? collect(actor)) {
@@ -115,6 +118,7 @@ export function updateBatches() {
   }
   for (const g of batches) {
     if (!g.batch) continue;
+    g.batch.visible = !!g.batch.count;
     if (g.moved) g.batch.instanceMatrix.needsUpdate = true;
     if (g.recolored) g.batch.instanceColor.needsUpdate = true;
     if (g.cast && (g.moved || g.previous !== g.batch.count))
