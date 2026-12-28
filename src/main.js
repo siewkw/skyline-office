@@ -1,3 +1,4 @@
+import { checkWhatsNew } from "./ui/whatsNew";
 import {
   registerFloor,
   transitionToFloor,
@@ -22,6 +23,7 @@ if (!new URLSearchParams(location.search).has("fresh")) restore();
 registerFloor(office);
 registerFloor(cafe);
 transitionToFloor("office");
+checkWhatsNew();
 window.addEventListener("pagehide", () => save());
 window.addEventListener(
   "click",

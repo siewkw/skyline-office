@@ -1,6 +1,24 @@
 import assert from "node:assert/strict";
 import { Box3, Matrix4, Vector3 } from "three";
 import { createServer } from "vite";
+import { releases, shouldShowWhatsNew } from "./src/data/whatsNew.js";
+
+let previousVersion = Infinity;
+for (const { version, date, title, items } of releases) {
+  assert(Number.isInteger(+version) && +version > 0 && +version < previousVersion);
+  previousVersion = +version;
+  assert(date.trim() && title.trim() && Array.isArray(items) && items.length);
+  for (const item of items) {
+    assert(item.icon.trim() && item.title.trim());
+    if (item.detail !== undefined) assert(item.detail.trim());
+  }
+}
+const latest = releases[0].version;
+assert(shouldShowWhatsNew(null));
+assert(shouldShowWhatsNew(String(+latest - 1)));
+assert(!shouldShowWhatsNew(latest));
+assert(!shouldShowWhatsNew(String(+latest + 1)));
+
 const server = await createServer({
   server: { middlewareMode: true, hmr: false, ws: false },
   appType: "custom",
@@ -809,6 +827,7 @@ try {
     panels.open("help");
     panels.refresh();
     modal("help");
+    assert.match(overlay.innerHTML, /data-action="whatsNew"/);
     click("close");
     const classes = document.body.classList;
     classes.remove = classes.delete;
